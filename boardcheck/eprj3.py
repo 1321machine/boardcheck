@@ -306,8 +306,22 @@ def _collect_devices(docs: Iterable[Document]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _collect_device_tags(docs: Iterable[Document]) -> dict[str, list[str]]:
+    """DEVICE 文档的 tags（如 ["电容","贴片电容(MLCC)"]），用于判断器件大类。"""
+    out: dict[str, list[str]] = {}
+    for doc in docs:
+        if doc.doc_type != "DEVICE":
+            continue
+        meta = doc.first("META")
+        if not meta:
+            continue
+        tags = meta.body.get("tags")
+        if isinstance(tags, list):
+            out[doc.uuid] = [str(t) for t in tags]
+    return out
+
+
 def _collect_symbol_pins(docs: Iterable[Document]) -> dict[str, list[tuple[Record, str | None]]]:
-    """PART id -> [(PIN 记录, 引脚编号)]；坐标相对符号原点。"""
     out: dict[str, list[tuple[Record, str | None]]] = {}
     for doc in docs:
         if doc.doc_type != "SYMBOL":
@@ -413,6 +427,7 @@ def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
     for src in sorted(sch_dir.glob("*.esch2")):
         docs = parse_source_file(src)
         devices = _collect_devices(docs)
+        device_tags = _collect_device_tags(docs)
         symbol_pins = _collect_symbol_pins(docs)
         for doc in docs:
             if doc.doc_type != "SCH_PAGE":
@@ -425,6 +440,8 @@ def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
             for comp in page.components:
                 if comp.device_uuid and comp.device_uuid in devices:
                     comp.device_attrs = devices[comp.device_uuid]
+                if comp.device_uuid and comp.device_uuid in device_tags:
+                    comp.device_tags = device_tags[comp.device_uuid]
             sch.pages.append(page)
     return sch
 

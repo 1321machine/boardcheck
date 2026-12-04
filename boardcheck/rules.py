@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -312,6 +313,64 @@ def _rule_sch_dangling_wire(project: Project) -> list[Finding]:
     return out
 
 
+POWER_NET_RE = re.compile(r"(VCC|VDD|VBUS|VBAT|VIN|VOUT|AVDD|DVDD|V\d+V\d*|\d+V\d*)", re.I)
+GND_NET_RE = re.compile(r"^(A?GND|GNDA?|DGND|AGND|VSS|0V)$", re.I)
+
+
+def _is_capacitor(comp) -> bool:
+    for tag in getattr(comp, "device_tags", []) or []:
+        low = str(tag).lower()
+        if "电容" in str(tag) or "capacitor" in low or low.startswith("cap"):
+            return True
+    return False
+
+
+def _rule_sch_power_decoupling(project: Project) -> list[Finding]:
+    """电源网络必须有"一端接电源、另一端接地"的电容。
+
+    只在工程里存在 GND 网络时才判断——否则无从谈起"去耦到地"。
+    """
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            if not page.wires:
+                continue
+            nets = page.nets()
+            gnd_pin_ids = {
+                p.ident for net in nets if net.name and GND_NET_RE.match(net.name) for p in net.pins
+            }
+            if not gnd_pin_ids:
+                continue
+            comps = {c.ident: c for c in page.real_components}
+            for net in nets:
+                if not net.name or not POWER_NET_RE.search(net.name):
+                    continue
+                if len(net.pins) < 2:
+                    continue
+                decoupled = False
+                for pin in net.pins:
+                    comp = comps.get(pin.component)
+                    if comp is None or not _is_capacitor(comp):
+                        continue
+                    if any(p.ident in gnd_pin_ids for p in comp.pins):
+                        decoupled = True
+                        break
+                if not decoupled:
+                    out.append(
+                        Finding(
+                            rule="SCH-010",
+                            severity="warn",
+                            dimension="power",
+                            title="电源网络缺少去耦电容",
+                            message=f"{net.name} 网络没有「一端接该网络、另一端接地」的电容。",
+                            location=f"{sch.name}/{page.name}",
+                            refs=[net.name],
+                            fix="在负载附近加去耦电容（如 100nF + 1uF），并确保 return 端真正接到地网络。",
+                        )
+                    )
+    return out
+
+
 RULES: list[Rule] = [
     Rule("SCH-001", "器件缺少位号", "document", _rule_sch_missing_designator, "Designator 为空会导致 BOM/贴片文件缺项"),
     Rule("SCH-002", "位号重复", "document", _rule_sch_duplicate_designator, "同一位号出现多次会导致 BOM 合并错误"),
@@ -322,6 +381,7 @@ RULES: list[Rule] = [
     Rule("SCH-007", "引脚悬空", "electrical", _rule_sch_floating_pin, "引脚未连线且未标 No-Connect"),
     Rule("SCH-008", "网络只有 1 个引脚", "electrical", _rule_sch_single_pin_net, "单端网络通常是漏连"),
     Rule("SCH-009", "导线端点悬空", "electrical", _rule_sch_dangling_wire, "导线端点未接引脚或其它导线（对应 DRC 的 SHOWDANDLING）"),
+    Rule("SCH-010", "电源网络缺少去耦电容", "power", _rule_sch_power_decoupling, "电源网络需要一端接电源、一端接地的电容"),
     Rule("PCB-001", "PCB 缺少板框", "manufacturability", _rule_pcb_no_outline, "板框缺失无法出 Gerber"),
     Rule("PCB-002", "PCB 上没有器件", "manufacturability", _rule_pcb_no_components, "未导入变更"),
     Rule("PCB-003", "工程没有 PCB", "manufacturability", _rule_no_pcb, "缺少 PCB 文档"),

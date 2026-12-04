@@ -15,6 +15,7 @@ BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
 GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "GoodBoard.eprj3"
 NETBOARD = Path(__file__).parent / "fixtures" / "NetBoard" / "NetBoard.eprj3"
 ROTBOARD = Path(__file__).parent / "fixtures" / "RotBoard" / "RotBoard.eprj3"
+POWERBOARD = Path(__file__).parent / "fixtures" / "PowerBoard" / "PowerBoard.eprj3"
 
 
 class TestRecord(unittest.TestCase):
@@ -216,6 +217,36 @@ class TestRotatedPins(unittest.TestCase):
         floating = [f for f in findings if f.rule == "SCH-007"]
         self.assertEqual(len(floating), 6, "R3/R4/R5 共 6 个引脚未连接")
         self.assertTrue(all("R3" in f.message or "R4" in f.message or "R5" in f.message for f in floating))
+
+
+class TestPowerDecoupling(unittest.TestCase):
+    """案例 6：电源维度 —— VCC 有去耦电容，VDD 没有。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.project = load_project(POWERBOARD)
+        cls.page = cls.project.schematics[0].pages[0]
+        cls.findings = run_rules(cls.project)
+
+    def test_nets(self) -> None:
+        nets = {n.name: n for n in self.page.nets() if n.name}
+        self.assertEqual(sorted(nets), ["GND", "VCC", "VDD"])
+        self.assertEqual(len(nets["VCC"].pins), 2)
+        self.assertEqual(len(nets["GND"].pins), 2)
+
+    def test_device_tags_parsed(self) -> None:
+        cap = next(c for c in self.page.real_components if c.designator == "C1")
+        self.assertTrue(any("电容" in t for t in cap.device_tags), cap.device_tags)
+
+    def test_only_vdd_missing_decoupling(self) -> None:
+        power = [f for f in self.findings if f.rule == "SCH-010"]
+        self.assertEqual(len(power), 1)
+        self.assertIn("VDD", power[0].message)
+        self.assertEqual(power[0].dimension, "power")
+
+    def test_score(self) -> None:
+        self.assertEqual(len(self.findings), 1)
+        self.assertEqual(score_findings(self.findings), 97)
 
 
 class TestReport(unittest.TestCase):

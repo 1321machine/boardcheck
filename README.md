@@ -6,7 +6,7 @@
 
 仓库：**https://github.com/1321machine/boardcheck**
 
-**一句话**：读取嘉立创EDA 的 `.eprj3` 工程，重建「器件—引脚—导线—网络」模型，跑 12 条规则，
+**一句话**：读取嘉立创EDA 的 `.eprj3` 工程，重建「器件—引脚—导线—网络」模型，跑 13 条规则，
 输出带位置与修复建议的评审报告，并把机械性问题直接改回去，改完用编辑器 DRC 复验。
 
 | 想做什么 | 命令 | 说明 |
@@ -17,7 +17,7 @@
 | 接入 Agent | `python -m boardcheck mcp` | MCP stdio，任意客户端可调 |
 | 讲人话 | `python -m boardcheck explain x.eprj3` | 任意 OpenAI 兼容模型，无模型自动降级 |
 
-**证据**：5 个真实夹具 · 55 条单测 · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·
+**证据**：6 个真实夹具 · 59 条单测 · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·
 修复闭环 91→100 分、DRC 2→0 · 一条命令复现：`python scripts/demo.py`
 
 **文档**：[验收表](docs/acceptance.md) · [架构](docs/architecture.md) · [接入 Agent](docs/mcp.md) ·
@@ -122,6 +122,7 @@ python -m boardcheck explain path/to/MyProject.eprj3
 | SCH-007 | warn | 电气 | 引脚悬空（未连线且未标 NC） | 补线或标 No-Connect |
 | SCH-008 | warn | 电气 | 网络只有 1 个引脚 | 补另一端连接 |
 | SCH-009 | warn | 电气 | 导线端点悬空 | 补连接或删线 |
+| SCH-010 | warn | 电源 | 电源网络缺少去耦电容 | 补 100nF/1uF 到地 |
 | PCB-001 | error | 可制造 | PCB 无板框（layerId 11） | 手动绘制 |
 | PCB-002 | warn | 可制造 | PCB 无器件（未导入变更） | 执行导入 |
 | PCB-003 | warn | 可制造 | 工程没有 PCB | — |
@@ -134,6 +135,8 @@ python -m boardcheck explain path/to/MyProject.eprj3
 | 2 | `tests/fixtures/BadBoard` | 问题板：重复位号 R1、空图页、无板框 | 6 条问题、score=67（含 2 条 error） |
 | 3 | `tests/fixtures/GoodBoard` | 正常板：位号唯一、值/编号可解析、有板框、PCB 已导入 | 0 条问题、score=100、退出码 0 |
 | 4 | `tests/fixtures/NetBoard` | 网表板：悬空引脚 + 单引脚网络 + 悬空导线 | 3 条 warn、score=91 |
+| 5 | `tests/fixtures/RotBoard` | 旋转板：器件 90/180/270°，引脚坐标与编辑器一致 | 6 条悬空引脚 warn |
+| 6 | `tests/fixtures/PowerBoard` | 电源板：VCC 有去耦、VDD 没有 | 1 条 SCH-010 warn、score=97 |
 
 运行：
 
