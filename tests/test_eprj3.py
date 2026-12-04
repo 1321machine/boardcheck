@@ -10,12 +10,19 @@ from boardcheck.eprj3 import Record, load_project, parse_source_file
 from boardcheck.report import build_report, to_html, to_markdown
 from boardcheck.rules import RULES, run_rules, score_findings
 
-FIXTURE = Path(__file__).parent / "fixtures" / "BoardCheckFixture" / "BoardCheckFixture.eprj3"
-BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
-GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "GoodBoard.eprj3"
-NETBOARD = Path(__file__).parent / "fixtures" / "NetBoard" / "NetBoard.eprj3"
-ROTBOARD = Path(__file__).parent / "fixtures" / "RotBoard" / "RotBoard.eprj3"
-POWERBOARD = Path(__file__).parent / "fixtures" / "PowerBoard" / "PowerBoard.eprj3"
+FIXTURE_ROOT = Path(__file__).parent / "fixtures"
+
+
+def _index(name: str) -> Path:
+    """夹具索引文件名大小写由编辑器决定（Windows 不敏感、Linux 敏感），按目录 glob 解析。"""
+    return next((FIXTURE_ROOT / name).glob("*.eprj3"))
+
+FIXTURE = _index("BoardCheckFixture")
+BADBOARD = _index("BadBoard")
+GOODBOARD = _index("GoodBoard")
+NETBOARD = _index("NetBoard")
+ROTBOARD = _index("RotBoard")
+POWERBOARD = _index("PowerBoard")
 
 
 class TestRecord(unittest.TestCase):

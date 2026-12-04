@@ -17,11 +17,11 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: 案例 3 · 正常板必须 100 分（warn 也不允许）
-        run: python -m boardcheck inspect tests/fixtures/GoodBoard/GoodBoard.eprj3 --fail-on warn
+        run: python -m boardcheck inspect tests/fixtures/GoodBoard --fail-on warn
 
       - name: 案例 1 · 空工程应稳定输出 6 条问题
         run: |
-          python -m boardcheck inspect tests/fixtures/BoardCheckFixture/BoardCheckFixture.eprj3 --json /tmp/empty.json
+          python -m boardcheck inspect tests/fixtures/BoardCheckFixture --json /tmp/empty.json
           python - <<'PY'
           import json
           r = json.load(open('/tmp/empty.json', encoding='utf-8'))
@@ -33,7 +33,7 @@ jobs:
 
       - name: 案例 4 · 网表检查（悬空引脚 + 单引脚网络）
         run: |
-          python -m boardcheck inspect tests/fixtures/NetBoard/NetBoard.eprj3 --json /tmp/net.json
+          python -m boardcheck inspect tests/fixtures/NetBoard --json /tmp/net.json
           python - <<'PY'
           import json
           r = json.load(open('/tmp/net.json', encoding='utf-8'))
@@ -45,7 +45,7 @@ jobs:
 
       - name: 案例 5 · 电源去耦（VDD 缺电容）
         run: |
-          python -m boardcheck inspect tests/fixtures/PowerBoard/PowerBoard.eprj3 --json /tmp/power.json
+          python -m boardcheck inspect tests/fixtures/PowerBoard --json /tmp/power.json
           python - <<'PY'
           import json
           r = json.load(open('/tmp/power.json', encoding='utf-8'))
@@ -58,7 +58,7 @@ jobs:
       - name: 案例 2 · 问题板必须在 error 级别失败（退出码 2）
         run: |
           set +e
-          python -m boardcheck inspect tests/fixtures/BadBoard/BadBoard.eprj3 --fail-on error --json /tmp/bad.json
+          python -m boardcheck inspect tests/fixtures/BadBoard --fail-on error --json /tmp/bad.json
           code=$?
           set -e
           test "$code" = "2" || (echo "expected exit code 2, got $code" && exit 1)

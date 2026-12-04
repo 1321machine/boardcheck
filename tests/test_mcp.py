@@ -9,8 +9,15 @@ from pathlib import Path
 
 from boardcheck.mcp_server import PROTOCOL_VERSION, TOOLS, handle_message, serve
 
-GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "GoodBoard.eprj3"
-BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
+FIXTURE_ROOT = Path(__file__).parent / "fixtures"
+
+
+def _index(name: str) -> Path:
+    """夹具索引文件名大小写由编辑器决定（Windows 不敏感、Linux 敏感），按目录 glob 解析。"""
+    return next((FIXTURE_ROOT / name).glob("*.eprj3"))
+
+GOODBOARD = _index("GoodBoard")
+BADBOARD = _index("BadBoard")
 
 
 class TestMcpProtocol(unittest.TestCase):

@@ -12,8 +12,15 @@ from boardcheck.fixers import apply_fixes, plan_fixes
 from boardcheck.report import build_report, diff_reports, to_diff_markdown
 from boardcheck.rules import run_rules
 
-NETBOARD = Path(__file__).parent / "fixtures" / "NetBoard" / "netboard.eprj3"
-GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "goodboard.eprj3"
+FIXTURE_ROOT = Path(__file__).parent / "fixtures"
+
+
+def _index(name: str) -> Path:
+    """夹具索引文件名大小写由编辑器决定（Windows 不敏感、Linux 敏感），按目录 glob 解析。"""
+    return next((FIXTURE_ROOT / name).glob("*.eprj3"))
+
+NETBOARD = _index("NetBoard")
+GOODBOARD = _index("GoodBoard")
 
 
 def _report(index: Path):
