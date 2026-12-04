@@ -62,3 +62,28 @@ PCB 里板框是 `POLY` 记录、`layerId=11`；API 侧 `EPCB_LayerId.BOARD_OUTL
 - 客户端 `V4.1.123` 起 CLI 可用；在线模式禁止本地工程文件，需切到半离线（`mode switch` 或 `config.json.type`）。
 - Windows 控制台默认 GBK，CLI 的中文 JSON 需按 UTF-8 读，Python 侧用 `sys.stdout.reconfigure(encoding='utf-8')`。
 - PowerShell 捕获该程序 stdout 需 `| Out-String` 或 `Start-Process -RedirectStandardOutput`。
+## 7. 旋转角的真实语义（与文档描述不一致）
+
+文档说“文件里的 rotation = (360 - API 角度) % 360”，但 v4.1.123 实测**文件里存的就是 API 角度**（逆时针）：
+
+| API 放置 rotation | 文件 rotation | 编辑器引脚坐标（R 器件，pin2 在 +x） |
+|---|---|---|
+| 90 | 90 | pin2 → (700, **420**) |
+| 180 | 180 | pin2 → (780, 400) |
+| 270 | 270 | pin2 → (900, **380**) |
+
+按 `(360 - rotation)` 换算会把 90° 与 270° 的引脚算反（表现为“悬空引脚”误报）。
+正确做法是直接用文件里的 rotation 做逆时针旋转；镜像先翻 x 再旋转。
+
+验证方式：`tests/fixtures/RotBoard` + `tests/test_eprj3.py::TestRotatedPins`，
+期望值取自 `sch_SourcePin.getGeometry`。
+
+## 8. 引脚编号在 ATTR 里，不在 PIN 记录里
+
+`PIN` 记录只有坐标/长度/方向，编号（"1"/"2"）在挂在引脚上的属性里：
+
+```json
+{"type":"ATTR","id":"e5"}||{"parentId":"e3","key":"Pin Number","value":"2",...}
+```
+
+解析后报告里才能显示 `R1.2` 而不是 `R1.e3`。

@@ -305,28 +305,36 @@ def _collect_devices(docs: Iterable[Document]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _collect_symbol_pins(docs: Iterable[Document]) -> dict[str, list[Record]]:
-    """PART id -> 该符号的 PIN 记录（坐标相对符号原点）。"""
-    out: dict[str, list[Record]] = {}
+def _collect_symbol_pins(docs: Iterable[Document]) -> dict[str, list[tuple[Record, str | None]]]:
+    """PART id -> [(PIN 记录, 引脚编号)]；坐标相对符号原点。"""
+    out: dict[str, list[tuple[Record, str | None]]] = {}
     for doc in docs:
         if doc.doc_type != "SYMBOL":
             continue
+        numbers = {
+            str(rec.body.get("parentId")): str(rec.body.get("value"))
+            for rec in doc.records
+            if rec.type == "ATTR" and rec.body.get("key") == "Pin Number" and rec.body.get("value") is not None
+        }
         for rec in doc.records:
             if rec.type == "PIN":
                 part_id = rec.body.get("partId")
                 if isinstance(part_id, str) and part_id:
-                    out.setdefault(part_id, []).append(rec)
+                    out.setdefault(part_id, []).append((rec, numbers.get(str(rec.id))))
     return out
 
 
 def _transform_pin(px: float, py: float, body: dict[str, Any], ox: float, oy: float) -> tuple[float, float]:
-    """把符号内的引脚坐标换算成图页绝对坐标（文件里的 rotation 是顺时针角）。"""
+    """把符号内的引脚坐标换算成图页绝对坐标。
+
+    实测（v4.1.123）：文件里的 rotation 与 API 的旋转角一致（逆时针），
+    直接按该角度旋转即可；镜像先翻转 x 再旋转。
+    """
     if body.get("isMirror"):
         px = -px
-    rotation = body.get("rotation") or 0
-    api_angle = (360 - float(rotation)) % 360
-    if api_angle:
-        rad = math.radians(api_angle)
+    rotation = float(body.get("rotation") or 0) % 360
+    if rotation:
+        rad = math.radians(rotation)
         cos_a, sin_a = math.cos(rad), math.sin(rad)
         px, py = px * cos_a - py * sin_a, px * sin_a + py * cos_a
     return ox + px, oy + py
@@ -353,7 +361,7 @@ def _build_page(
         ox = float(rec.body.get("x") or 0)
         oy = float(rec.body.get("y") or 0)
         part_id = rec.body.get("partId")
-        for pin_rec in symbol_pins.get(str(part_id), []):
+        for pin_rec, pin_number in symbol_pins.get(str(part_id), []):
             px, py = _transform_pin(
                 float(pin_rec.body.get("x") or 0), float(pin_rec.body.get("y") or 0), rec.body, ox, oy
             )
@@ -363,7 +371,7 @@ def _build_page(
                     ident=pin_ident,
                     component=comp.ident,
                     designator=comp.designator,
-                    number=str(pin_rec.body.get("number") or pin_rec.body.get("name") or pin_rec.id),
+                    number=str(pin_number or pin_rec.id),
                     x=px,
                     y=py,
                     no_connect=pin_ident in nc_pin_ids,

@@ -14,6 +14,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "BoardCheckFixture" / "BoardCheck
 BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
 GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "GoodBoard.eprj3"
 NETBOARD = Path(__file__).parent / "fixtures" / "NetBoard" / "NetBoard.eprj3"
+ROTBOARD = Path(__file__).parent / "fixtures" / "RotBoard" / "RotBoard.eprj3"
 
 
 class TestRecord(unittest.TestCase):
@@ -180,6 +181,41 @@ class TestNetlist(unittest.TestCase):
     def test_single_pin_net_is_r1(self) -> None:
         single = next(f for f in self.findings if f.rule == "SCH-008")
         self.assertIn("R1", single.message)
+
+
+class TestRotatedPins(unittest.TestCase):
+    """案例 5：器件旋转 0/90/180/270 时，引脚绝对坐标必须与编辑器一致。
+
+    期望值来自 lceda-pro `sch_SourcePin.getGeometry`（放置时用了 API rotation 90/180/270）。
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.project = load_project(ROTBOARD)
+        cls.by_des = {
+            c.designator: [(p.number, round(p.x, 1), round(p.y, 1)) for p in c.pins]
+            for s in cls.project.schematics
+            for p in s.pages
+            for c in s.pages[0].real_components
+        }
+
+    def test_pin_numbers_are_readable(self) -> None:
+        self.assertEqual(self.by_des["R1"], [("2", 320.0, 600.0), ("1", 280.0, 600.0)])
+
+    def test_rotation_90(self) -> None:
+        self.assertEqual(self.by_des["R3"], [("2", 700.0, 420.0), ("1", 700.0, 380.0)])
+
+    def test_rotation_180(self) -> None:
+        self.assertEqual(self.by_des["R4"], [("2", 780.0, 400.0), ("1", 820.0, 400.0)])
+
+    def test_rotation_270(self) -> None:
+        self.assertEqual(self.by_des["R5"], [("2", 900.0, 380.0), ("1", 900.0, 420.0)])
+
+    def test_rotated_parts_reported_as_floating(self) -> None:
+        findings = run_rules(self.project)
+        floating = [f for f in findings if f.rule == "SCH-007"]
+        self.assertEqual(len(floating), 6, "R3/R4/R5 共 6 个引脚未连接")
+        self.assertTrue(all("R3" in f.message or "R4" in f.message or "R5" in f.message for f in floating))
 
 
 class TestReport(unittest.TestCase):

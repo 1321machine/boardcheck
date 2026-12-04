@@ -15,7 +15,7 @@
 | 接入 Agent | `python -m boardcheck mcp` | MCP stdio，任意客户端可调 |
 | 讲人话 | `python -m boardcheck explain x.eprj3` | 任意 OpenAI 兼容模型，无模型自动降级 |
 
-**证据**：4 个真实夹具 · 50 条单测 · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·
+**证据**：5 个真实夹具 · 55 条单测 · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·
 修复闭环 91→100 分、DRC 2→0 · 一条命令复现：`python scripts/demo.py`
 
 **文档**：[验收表](docs/acceptance.md) · [架构](docs/architecture.md) · [接入 Agent](docs/mcp.md) ·
