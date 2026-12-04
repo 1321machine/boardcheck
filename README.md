@@ -23,7 +23,7 @@
 修复闭环 91→100 分、DRC 2→0 · 一条命令复现：`python scripts/demo.py`
 
 **文档**：[验收表](docs/acceptance.md) · [架构](docs/architecture.md) · [接入 Agent](docs/mcp.md) ·
-[修复实测](docs/fix-demo.md) · [视频分镜](docs/video-storyboard.md) · [提交对照](docs/submission.md)
+[修复实测](docs/fix-demo.md) · [视频分镜](docs/video-storyboard.md) · [逐字稿](docs/voiceover.md) · [提交对照](docs/submission.md)
 
 ---
 

@@ -16,6 +16,9 @@ jobs:
       - name: 单元测试（解析 + 规则 + 报告）
         run: python -m unittest discover -s tests -v
 
+      - name: MCP 端到端（真实 stdio 客户端握手 + 工具调用）
+        run: python scripts/agent_demo.py
+
       - name: 案例 3 · 正常板必须 100 分（warn 也不允许）
         run: python -m boardcheck inspect tests/fixtures/GoodBoard --fail-on warn
 
