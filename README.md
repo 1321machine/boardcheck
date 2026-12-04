@@ -6,6 +6,8 @@
 
 仓库：**https://github.com/1321machine/boardcheck**
 
+![CI](https://github.com/1321machine/boardcheck/actions/workflows/ci.yml/badge.svg)
+
 **一句话**：读取嘉立创EDA 的 `.eprj3` 工程，重建「器件—引脚—导线—网络」模型，跑 13 条规则，
 输出带位置与修复建议的评审报告，并把机械性问题直接改回去，改完用编辑器 DRC 复验。
 
