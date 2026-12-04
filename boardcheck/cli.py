@@ -56,6 +56,24 @@ def _cmd_rules(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_explain(args: argparse.Namespace) -> int:
+    from .llm import LlmConfig, explain
+
+    project = load_project(args.path)
+    report = build_report(project, run_rules(project))
+    config = None
+    if args.base_url and args.model:
+        config = LlmConfig(base_url=args.base_url, api_key=args.api_key or "", model=args.model)
+    result = explain(report, config)
+
+    text = result["text"]
+    print(text)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(f"\n[boardcheck] mode={result['mode']} model={result['model']}", file=sys.stderr)
+    return 0
+
+
 def _cmd_mcp(_args: argparse.Namespace) -> int:
     from .mcp_server import serve
 
@@ -86,6 +104,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mcp = sub.add_parser("mcp", help="以 MCP server 方式运行（stdio，供 Agent 调用）")
     p_mcp.set_defaults(func=_cmd_mcp)
+
+    p_explain = sub.add_parser("explain", help="用模型把报告讲成评审结论（无模型时自动降级）")
+    p_explain.add_argument("path", help=".eprj3 索引文件或其所在目录")
+    p_explain.add_argument("--model", help="模型名，如 deepseek-chat")
+    p_explain.add_argument("--base-url", help="OpenAI 兼容端点，如 https://api.deepseek.com/v1")
+    p_explain.add_argument("--api-key", help="API Key（更推荐用环境变量 BOARDCHECK_LLM_API_KEY）")
+    p_explain.add_argument("--out", help="把评审结论写到文件")
+    p_explain.set_defaults(func=_cmd_explain)
     return parser
 
 

@@ -42,6 +42,18 @@ python -m boardcheck rules          # 查看全部规则
 工具：`inspect_project` / `project_stats` / `list_rules`。仓库根另有 `SKILL.md`，可直接放进 Agent 的 skills 目录。
 详见 [docs/mcp.md](docs/mcp.md)。
 
+## 让报告“说人话”（可选，支持任意 OpenAI 兼容模型）
+
+```bash
+export BOARDCHECK_LLM_BASE_URL=https://api.deepseek.com/v1
+export BOARDCHECK_LLM_API_KEY=sk-xxx
+export BOARDCHECK_LLM_MODEL=deepseek-chat
+python -m boardcheck explain path/to/MyProject.eprj3
+```
+
+没有配置模型时自动降级为确定性摘要（`mode=offline`），不影响规则与评分。
+实测记录见 [docs/models.md](docs/models.md)。
+
 ## 规则（MVP，持续扩充）
 
 | 规则 | 级别 | 维度 | 说明 | 修复方式 |
