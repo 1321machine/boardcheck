@@ -23,7 +23,7 @@ BoardCheck 直接读取 `.eprj3`（纯文本、可 diff、可进 Git），建立
 
 ```bash
 # 环境：Python 3.10+，无需第三方依赖
-python -m boardcheck inspect path/to/MyProject.eprj3 --json report.json --md report.md
+python -m boardcheck inspect path/to/MyProject.eprj3 --json report.json --md report.md --html report.html
 python -m boardcheck rules          # 查看全部规则
 ```
 
@@ -53,7 +53,7 @@ python -m boardcheck rules          # 查看全部规则
 |---|---|---|---|
 | 1 | `tests/fixtures/BoardCheckFixture` | 空工程（只有图框与空 PCB） | 6 条问题、score=72、退出码 0 |
 | 2 | `tests/fixtures/BadBoard` | 问题板：重复位号 R1、空图页、无板框 | 6 条问题、score=67（含 2 条 error） |
-| 3 | 待补（正常板 / 改版前后对比） | 待补 | 待补 |
+| 3 | `tests/fixtures/GoodBoard` | 正常板：位号唯一、值/编号可解析、有板框、PCB 已导入 | 0 条问题、score=100、退出码 0 |
 
 运行：
 

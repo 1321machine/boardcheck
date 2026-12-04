@@ -7,11 +7,12 @@ import unittest
 from pathlib import Path
 
 from boardcheck.eprj3 import Record, load_project, parse_source_file
-from boardcheck.report import build_report, to_markdown
+from boardcheck.report import build_report, to_html, to_markdown
 from boardcheck.rules import RULES, run_rules, score_findings
 
 FIXTURE = Path(__file__).parent / "fixtures" / "BoardCheckFixture" / "BoardCheckFixture.eprj3"
 BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
+GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "GoodBoard.eprj3"
 
 
 class TestRecord(unittest.TestCase):
@@ -113,6 +114,32 @@ class TestBadBoard(unittest.TestCase):
         self.assertEqual(dup.severity, "error")
 
 
+class TestGoodBoard(unittest.TestCase):
+    """案例 3：正常板 —— 位号唯一、值可解析、有板框、PCB 已导入器件。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.project = load_project(GOODBOARD)
+        cls.findings = run_rules(cls.project)
+
+    def test_components(self) -> None:
+        comps = [c for s in self.project.schematics for p in s.pages for c in p.real_components]
+        self.assertEqual(sorted(c.designator for c in comps), ["C1", "R1", "R2"])
+        for comp in comps:
+            self.assertTrue(comp.value, f"{comp.designator} 的 Value 应可解析")
+            self.assertTrue(comp.supplier_part, f"{comp.designator} 的 Supplier Part 应可解析")
+
+    def test_pcb(self) -> None:
+        self.assertEqual(len(self.project.pcbs), 1)
+        pcb = self.project.pcbs[0]
+        self.assertGreaterEqual(pcb.outline_segments, 1)
+        self.assertEqual(len(pcb.components), 3)
+
+    def test_clean_score(self) -> None:
+        self.assertEqual(self.findings, [])
+        self.assertEqual(score_findings(self.findings), 100)
+
+
 class TestReport(unittest.TestCase):
     def test_json_roundtrip(self) -> None:
         project = load_project(FIXTURE)
@@ -128,6 +155,14 @@ class TestReport(unittest.TestCase):
         md = to_markdown(report)
         self.assertIn("BoardCheck 审查报告", md)
         self.assertIn("总分", md)
+
+    def test_html(self) -> None:
+        project = load_project(BADBOARD)
+        report = build_report(project, run_rules(project))
+        out = to_html(report)
+        self.assertIn("<!DOCTYPE html>", out)
+        self.assertIn("BadBoard", out)
+        self.assertIn("SCH-002", out)
 
 
 if __name__ == "__main__":

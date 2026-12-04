@@ -1,14 +1,15 @@
-"""审查报告输出：JSON（给 Agent/CI）与 Markdown（给人看）。"""
+"""审查报告输出：JSON（给 Agent/CI）、Markdown（给人看）与 HTML（可直接分享）。"""
 
 from __future__ import annotations
 
 import datetime as _dt
+import html
 from typing import Any
 
 from .eprj3 import Project
 from .rules import Finding, score_findings, summarize
 
-__all__ = ["build_report", "to_markdown", "TOOL_VERSION"]
+__all__ = ["build_report", "to_markdown", "to_html", "TOOL_VERSION"]
 
 TOOL_VERSION = "0.1.0"
 
@@ -51,3 +52,70 @@ def to_markdown(report: dict[str, Any]) -> str:
         lines.append(f"| {f['rule']} | {f['severity']} | {f['dimension']} | {f['location']} | {msg} | {fix} |")
     lines.append("")
     return "\n".join(lines) + "\n"
+
+
+_SEV_COLOR = {"error": "#d93025", "warn": "#b06000", "info": "#1a73e8"}
+
+
+def to_html(report: dict[str, Any]) -> str:
+    p = report["project"]
+    s = report["summary"]
+    score = report["score"]
+    color = "#1e8e3e" if score >= 90 else ("#b06000" if score >= 70 else "#d93025")
+
+    rows: list[str] = []
+    for f in report["findings"]:
+        sev = f["severity"]
+        rows.append(
+            "<tr>"
+            f"<td><code>{html.escape(f['rule'])}</code></td>"
+            f"<td><span class='sev' style='color:{_SEV_COLOR.get(sev, '#333')}'>{html.escape(sev)}</span></td>"
+            f"<td>{html.escape(f['dimension'])}</td>"
+            f"<td>{html.escape(f['location'])}</td>"
+            f"<td>{html.escape(f['message'])}</td>"
+            f"<td>{html.escape(f.get('fix') or '')}</td>"
+            "</tr>"
+        )
+    body_rows = "\n".join(rows) or "<tr><td colspan='6'>没有发现问题。</td></tr>"
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BoardCheck 审查报告 · {html.escape(p['name'])}</title>
+<style>
+  body {{ font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 32px; color: #222; }}
+  h1 {{ font-size: 22px; margin: 0 0 4px; }}
+  .meta {{ color: #666; font-size: 13px; margin-bottom: 20px; }}
+  .score {{ display: inline-block; font-size: 40px; font-weight: 700; color: {color}; }}
+  .cards {{ display: flex; gap: 16px; margin: 16px 0 24px; }}
+  .card {{ border: 1px solid #e3e3e3; border-radius: 8px; padding: 12px 18px; min-width: 110px; }}
+  .card b {{ display: block; font-size: 22px; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+  th, td {{ border-bottom: 1px solid #eee; padding: 8px 10px; text-align: left; vertical-align: top; }}
+  th {{ background: #fafafa; font-weight: 600; }}
+  code {{ background: #f4f4f4; padding: 1px 5px; border-radius: 4px; }}
+</style>
+</head>
+<body>
+<h1>BoardCheck 审查报告 · {html.escape(p['name'])}</h1>
+<div class="meta">生成时间 {html.escape(report['generatedAt'])} · 工程 <code>{html.escape(p['root'])}</code></div>
+<div class="score">{score}<span style="font-size:16px;color:#888"> / 100</span></div>
+<div class="cards">
+  <div class="card">原理图<b>{len(p['schematics'])}</b></div>
+  <div class="card">图页<b>{p['pages']}</b></div>
+  <div class="card">器件<b>{p['schematicComponents']}</b></div>
+  <div class="card">PCB<b>{len(p['pcbs'])}</b></div>
+  <div class="card">error<b>{s['bySeverity'].get('error', 0)}</b></div>
+  <div class="card">warn<b>{s['bySeverity'].get('warn', 0)}</b></div>
+  <div class="card">info<b>{s['bySeverity'].get('info', 0)}</b></div>
+</div>
+<table>
+<thead><tr><th>规则</th><th>级别</th><th>维度</th><th>位置</th><th>问题</th><th>建议</th></tr></thead>
+<tbody>
+{body_rows}
+</tbody>
+</table>
+</body>
+</html>
+"""

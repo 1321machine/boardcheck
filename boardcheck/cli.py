@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import __version__
 from .eprj3 import load_project
-from .report import build_report, to_markdown
+from .report import build_report, to_html, to_markdown
 from .rules import RULES, run_rules
 
 
@@ -31,6 +31,8 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
 
     if args.md:
         Path(args.md).write_text(to_markdown(report), encoding="utf-8")
+    if args.html:
+        Path(args.html).write_text(to_html(report), encoding="utf-8")
 
     sev = report["summary"]["bySeverity"]
     print(
@@ -63,6 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_inspect.add_argument("path", help=".eprj3 索引文件或其所在目录")
     p_inspect.add_argument("--json", help="把 JSON 报告写到该文件（默认打印到 stdout）")
     p_inspect.add_argument("--md", help="额外写一份 Markdown 报告")
+    p_inspect.add_argument("--html", help="额外写一份 HTML 报告（可直接分享/归档）")
     p_inspect.add_argument("--only", nargs="*", help="只运行指定规则，如 --only SCH-001 PCB-001")
     p_inspect.add_argument(
         "--fail-on",
