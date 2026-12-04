@@ -24,7 +24,7 @@
 | 中文 README | `README.md` | — | ✅ |
 | 目标验收表 | `docs/acceptance.md`（12 项） | — | ✅ |
 | ≥3 个可运行测试案例 | 4 个夹具 + 50 条单测 + CI | `tests/`、`.github/workflows/ci.yml` | ✅ |
-| 演示视频 | 分镜已就绪 | `docs/video-storyboard.md` | ⏳ |
+| 演示视频 | 分镜 + 逐字稿就绪，待录制 | `docs/video-storyboard.md`、`docs/voiceover.md` | ⏳ |
 | 保留参赛话题 | README 顶部与视频简介 | `README.md` | ✅ |
 | 连续开发记录 | 11 次 commit，按功能分阶段 | `git log` | ✅ |
 
