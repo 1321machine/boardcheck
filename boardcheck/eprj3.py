@@ -93,6 +93,7 @@ class Component:
     attrs: dict[str, Any] = field(default_factory=dict)
     device_uuid: str | None = None
     device_attrs: dict[str, Any] = field(default_factory=dict)
+    device_tags: list[str] = field(default_factory=list)
     pins: list[Pin] = field(default_factory=list)
 
     def _effective(self, key: str) -> str | None:

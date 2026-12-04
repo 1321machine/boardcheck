@@ -9,7 +9,7 @@
 | 项目名 | BoardCheck（板检） |
 | 赛道 | AI Agent 赛道（Agent Skill + MCP + CLI） |
 | 参赛话题 | `#嘉立创EDA AI生态热身赛` |
-| 仓库 | （待填 GitHub 地址） |
+| 仓库 | https://github.com/1321machine/boardcheck |
 | 演示视频 | （待填链接） |
 | 报名立项 | （待填，报名页截图/编号） |
 
@@ -20,7 +20,7 @@
 | 原创、赛事期间新立项 | 2026-12-04 起从零开发，全部 commit 可查 | `git log` | ✅ |
 | 实质接入 CLI / `.eprj3` | 直接解析 `.eprj3` 文本；`scripts/verify_with_cli.py` 调 `lceda-pro` 跑 DRC 交叉验证 | `docs/fix-demo.md` | ✅ |
 | 实际可用、可复现 | 一条命令跑通审查→修复→复验 | `scripts/demo.py` | ✅ |
-| GitHub 公开仓库 | 本地已有 11+ 次提交，待推送 | — | ⏳ |
+| GitHub 公开仓库 | 12 次提交已推送 | https://github.com/1321machine/boardcheck | ✅ |
 | 中文 README | `README.md` | — | ✅ |
 | 目标验收表 | `docs/acceptance.md`（12 项） | — | ✅ |
 | ≥3 个可运行测试案例 | 4 个夹具 + 50 条单测 + CI | `tests/`、`.github/workflows/ci.yml` | ✅ |
@@ -40,7 +40,7 @@
 
 ## 3. 提交前检查清单
 
-- [ ] GitHub 仓库公开可访问
+- [x] GitHub 仓库公开可访问
 - [ ] README 顶部话题完整保留
 - [ ] 4 个夹具随仓库一起提交（可离线复现）
 - [ ] `python -m unittest discover -s tests` 全绿
