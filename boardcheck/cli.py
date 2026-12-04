@@ -56,6 +56,12 @@ def _cmd_rules(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp(_args: argparse.Namespace) -> int:
+    from .mcp_server import serve
+
+    return serve()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="boardcheck", description="嘉立创EDA .eprj3 工程审查工具")
     parser.add_argument("--version", action="version", version=f"boardcheck {__version__}")
@@ -77,6 +83,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_rules = sub.add_parser("rules", help="列出全部规则")
     p_rules.set_defaults(func=_cmd_rules)
+
+    p_mcp = sub.add_parser("mcp", help="以 MCP server 方式运行（stdio，供 Agent 调用）")
+    p_mcp.set_defaults(func=_cmd_mcp)
     return parser
 
 

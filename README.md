@@ -33,6 +33,15 @@ python -m boardcheck rules          # 查看全部规则
 [boardcheck] BoardCheckFixture: score=72 error=2 warn=4 info=0
 ```
 
+## 接入 Agent（MCP / Skill）
+
+```json
+{ "mcpServers": { "boardcheck": { "command": "python", "args": ["-m", "boardcheck", "mcp"] } } }
+```
+
+工具：`inspect_project` / `project_stats` / `list_rules`。仓库根另有 `SKILL.md`，可直接放进 Agent 的 skills 目录。
+详见 [docs/mcp.md](docs/mcp.md)。
+
 ## 规则（MVP，持续扩充）
 
 | 规则 | 级别 | 维度 | 说明 | 修复方式 |
