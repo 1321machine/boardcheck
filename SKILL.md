@@ -55,6 +55,16 @@ from boardcheck.report import build_report
 report = build_report(load_project(path), run_rules(load_project(path)))
 ```
 
+### 4) 修复（可选，默认 dry-run）
+
+```bash
+python -m boardcheck fix <工程>.eprj3            # 只打印计划
+python -m boardcheck fix <工程>.eprj3 --apply    # 写入并生成 .bak
+```
+
+只修两类机械问题：`remove-dangling-wire`（悬空导线）与 `mark-no-connect`（悬空引脚补 NC）。
+改完建议用 `lceda-pro format validate --file <文件>` 校验，再复跑审查。
+
 ## 工作流建议
 
 1. 先 `project_stats` 确认工程解析正确（图页数、器件数是否与用户描述一致）。

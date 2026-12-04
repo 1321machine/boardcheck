@@ -159,6 +159,7 @@ class Page:
     doc_uuid: str
     components: list[Component] = field(default_factory=list)
     wires: list[Wire] = field(default_factory=list)
+    source: Path | None = None
 
     @property
     def real_components(self) -> list[Component]:
@@ -410,6 +411,7 @@ def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
             meta = doc.first("META")
             title = str(meta.body.get("title")) if meta and meta.body.get("title") else src.stem
             page = _build_page(doc, sch_dir.name, title, symbol_pins)
+            page.source = src
             # device 属性回退需要 devices 映射，这里补一次
             for comp in page.components:
                 if comp.device_uuid and comp.device_uuid in devices:

@@ -33,6 +33,23 @@ python -m boardcheck rules          # 查看全部规则
 [boardcheck] BoardCheckFixture: score=72 error=2 warn=4 info=0
 ```
 
+## 一键修复（默认只打印计划，不写文件）
+
+```bash
+python -m boardcheck fix path/to/MyProject.eprj3            # dry-run，看要改什么
+python -m boardcheck fix path/to/MyProject.eprj3 --apply    # 真正写入（自动生成 .bak 备份）
+```
+
+当前支持两类**机械性**修复：
+
+| 类型 | 对应规则 | 做什么 |
+|---|---|---|
+| `remove-dangling-wire` | SCH-009 | 删除悬空导线（WIRE 组 + LINE 段 + 挂在其上的网络名） |
+| `mark-no-connect` | SCH-007 | 给悬空引脚补 `NO_CONNECT` 属性 |
+
+实测（NetBoard 副本）：`score 91 → 100`，`findings 3 → 0`；
+改完 `lceda-pro format validate` 通过，编辑器 DRC 从 2 条警告降到 **0**。
+
 ## 接入 Agent（MCP / Skill）
 
 ```json

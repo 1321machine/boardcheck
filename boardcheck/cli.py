@@ -74,6 +74,41 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fix(args: argparse.Namespace) -> int:
+    from .fixers import apply_fixes, plan_fixes
+
+    project = load_project(args.path)
+    before = build_report(project, run_rules(project))
+    kinds = set(args.kind) if args.kind else None
+    changes = plan_fixes(project, kinds)
+
+    if not changes:
+        print("没有可自动修复的问题。")
+        return 0
+
+    print("修复计划：")
+    for change in changes:
+        print(f"  - [{change.kind}] {change.summary}")
+
+    if not args.apply:
+        print(json.dumps({"dryRun": True, "changes": [c.to_dict() for c in changes]}, ensure_ascii=False, indent=2))
+        return 0
+
+    result = apply_fixes(changes, backup=not args.no_backup)
+    after_project = load_project(args.path)
+    after = build_report(after_project, run_rules(after_project))
+    result["scoreBefore"] = before["score"]
+    result["scoreAfter"] = after["score"]
+    result["findingsBefore"] = len(before["findings"])
+    result["findingsAfter"] = len(after["findings"])
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(
+        f"[boardcheck] score {before['score']} -> {after['score']}, "
+        f"findings {len(before['findings'])} -> {len(after['findings'])}"
+    )
+    return 0
+
+
 def _cmd_mcp(_args: argparse.Namespace) -> int:
     from .mcp_server import serve
 
@@ -112,6 +147,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_explain.add_argument("--api-key", help="API Key（更推荐用环境变量 BOARDCHECK_LLM_API_KEY）")
     p_explain.add_argument("--out", help="把评审结论写到文件")
     p_explain.set_defaults(func=_cmd_explain)
+
+    p_fix = sub.add_parser("fix", help="自动修复机械性问题（默认 dry-run）")
+    p_fix.add_argument("path", help=".eprj3 索引文件或其所在目录")
+    p_fix.add_argument(
+        "--kind",
+        nargs="*",
+        help="修复类型：remove-dangling-wire / mark-no-connect（默认全部）",
+    )
+    p_fix.add_argument("--apply", action="store_true", help="真正写入（默认只打印计划）")
+    p_fix.add_argument("--no-backup", action="store_true", help="不生成 .bak 备份（不推荐）")
+    p_fix.set_defaults(func=_cmd_fix)
     return parser
 
 
