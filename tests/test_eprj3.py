@@ -166,7 +166,12 @@ class TestNetlist(unittest.TestCase):
 
     def test_netlist_findings(self) -> None:
         by_rule = sorted(f.rule for f in self.findings)
-        self.assertEqual(by_rule, ["SCH-007", "SCH-008"])
+        self.assertEqual(by_rule, ["SCH-007", "SCH-008", "SCH-009"])
+        self.assertEqual(score_findings(self.findings), 91)
+
+    def test_dangling_wire(self) -> None:
+        dangling = next(f for f in self.findings if f.rule == "SCH-009")
+        self.assertIn("导线端点", dangling.message)
 
     def test_floating_pin_is_the_cap_pin(self) -> None:
         floating = next(f for f in self.findings if f.rule == "SCH-007")

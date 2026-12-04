@@ -44,7 +44,20 @@
 PCB 里板框是 `POLY` 记录、`layerId=11`；API 侧 `EPCB_LayerId.BOARD_OUTLINE = 11`，
 可用 `pcb_MathPolygon.createPolygon([x,y,'L',...])` + `pcb_PrimitivePolyline.create('', 11, poly, width, locked)` 生成。
 
-## 5. 其它环境事实
+## 5. DRC 的规则名可以直接对表
+
+原理图 DRC（`eda.sch_Drc.check(true, false, true)`）返回的条目里，`message` 是一段 JSON 字符串，
+其中 `rule` 字段就是规则名，例如 `CHECKFLOATPIN`（悬空引脚）、`SHOWDANDLING`（悬空导线）。
+把它们解析出来后，可以直接与 BoardCheck 的 `SCH-007` / `SCH-009` 对齐：
+
+```json
+{"type":"warn","rule":"CHECKFLOATPIN","primitives":[{"designator":"C1","name":"2"}]}
+```
+
+实测（`scripts/verify_with_cli.py`）：NetBoard 的悬空引脚数，文件侧 = 1、DRC = 1；
+器件数文件侧 = 3、画布 = 3（画布统计要过滤掉 `getState_ComponentType()==='sheet'` 的图框）。
+
+## 6. 其它环境事实
 
 - 客户端 `V4.1.123` 起 CLI 可用；在线模式禁止本地工程文件，需切到半离线（`mode switch` 或 `config.json.type`）。
 - Windows 控制台默认 GBK，CLI 的中文 JSON 需按 UTF-8 读，Python 侧用 `sys.stdout.reconfigure(encoding='utf-8')`。

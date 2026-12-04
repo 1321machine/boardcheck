@@ -38,8 +38,8 @@ jobs:
           import json
           r = json.load(open('/tmp/net.json', encoding='utf-8'))
           rules = sorted(f['rule'] for f in r['findings'])
-          assert rules == ['SCH-007', 'SCH-008'], rules
-          assert r['score'] == 94, r['score']
+          assert rules == ['SCH-007', 'SCH-008', 'SCH-009'], rules
+          assert r['score'] == 91, r['score']
           print('case 4 ok')
           PY
 

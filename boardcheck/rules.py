@@ -278,6 +278,40 @@ def _rule_sch_single_pin_net(project: Project) -> list[Finding]:
     return out
 
 
+def _rule_sch_dangling_wire(project: Project) -> list[Finding]:
+    """导线端点既没接引脚，也没接另一段导线 —— 编辑器 DRC 里是 SHOWDANDLING。"""
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            if not page.wires:
+                continue
+            counts: dict[tuple[float, float], int] = {}
+            for wire in page.wires:
+                for x1, y1, x2, y2 in wire.segments:
+                    for pt in ((round(x1, 2), round(y1, 2)), (round(x2, 2), round(y2, 2))):
+                        counts[pt] = counts.get(pt, 0) + 1
+            pin_points = {(round(p.x, 2), round(p.y, 2)) for p in page.pins}
+            for wire in page.wires:
+                for x1, y1, x2, y2 in wire.segments:
+                    for x, y in ((x1, y1), (x2, y2)):
+                        pt = (round(x, 2), round(y, 2))
+                        if counts.get(pt, 0) > 1 or pt in pin_points:
+                            continue
+                        out.append(
+                            Finding(
+                                rule="SCH-009",
+                                severity="warn",
+                                dimension="electrical",
+                                title="导线端点悬空",
+                                message=f"坐标 ({x:g}, {y:g}) 的导线端点没有连接任何引脚或其它导线。",
+                                location=f"{sch.name}/{page.name}",
+                                refs=[wire.ident],
+                                fix="补上连接，或删除这段多余导线；有意保留时加网络标签并说明。",
+                            )
+                        )
+    return out
+
+
 RULES: list[Rule] = [
     Rule("SCH-001", "器件缺少位号", "document", _rule_sch_missing_designator, "Designator 为空会导致 BOM/贴片文件缺项"),
     Rule("SCH-002", "位号重复", "document", _rule_sch_duplicate_designator, "同一位号出现多次会导致 BOM 合并错误"),
@@ -287,6 +321,7 @@ RULES: list[Rule] = [
     Rule("SCH-006", "工程没有原理图", "document", _rule_no_schematic, "没有原理图无法审查"),
     Rule("SCH-007", "引脚悬空", "electrical", _rule_sch_floating_pin, "引脚未连线且未标 No-Connect"),
     Rule("SCH-008", "网络只有 1 个引脚", "electrical", _rule_sch_single_pin_net, "单端网络通常是漏连"),
+    Rule("SCH-009", "导线端点悬空", "electrical", _rule_sch_dangling_wire, "导线端点未接引脚或其它导线（对应 DRC 的 SHOWDANDLING）"),
     Rule("PCB-001", "PCB 缺少板框", "manufacturability", _rule_pcb_no_outline, "板框缺失无法出 Gerber"),
     Rule("PCB-002", "PCB 上没有器件", "manufacturability", _rule_pcb_no_components, "未导入变更"),
     Rule("PCB-003", "工程没有 PCB", "manufacturability", _rule_no_pcb, "缺少 PCB 文档"),
