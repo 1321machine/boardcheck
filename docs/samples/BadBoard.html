@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BoardCheck 审查报告 · BadBoard</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 32px; color: #222; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: #666; font-size: 13px; margin-bottom: 20px; }
+  .score { display: inline-block; font-size: 40px; font-weight: 700; color: #d93025; }
+  .cards { display: flex; gap: 16px; margin: 16px 0 24px; }
+  .card { border: 1px solid #e3e3e3; border-radius: 8px; padding: 12px 18px; min-width: 110px; }
+  .card b { display: block; font-size: 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid #eee; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #fafafa; font-weight: 600; }
+  code { background: #f4f4f4; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>BoardCheck 审查报告 · BadBoard</h1>
+<div class="meta">生成时间 2026-12-04T18:19:24+08:00 · 工程 <code>C:\Users\19608\Documents\deepseek-harness\default-workspace\boardcheck\tests\fixtures\BadBoard</code></div>
+<div class="score">67<span style="font-size:16px;color:#888"> / 100</span></div>
+<div class="cards">
+  <div class="card">原理图<b>2</b></div>
+  <div class="card">图页<b>2</b></div>
+  <div class="card">器件<b>2</b></div>
+  <div class="card">PCB<b>2</b></div>
+  <div class="card">error<b>3</b></div>
+  <div class="card">warn<b>3</b></div>
+  <div class="card">info<b>0</b></div>
+</div>
+<table>
+<thead><tr><th>规则</th><th>级别</th><th>维度</th><th>位置</th><th>问题</th><th>建议</th></tr></thead>
+<tbody>
+<tr><td><code>PCB-001</code></td><td><span class='sev' style='color:#d93025'>error</span></td><td>manufacturability</td><td>pcb1</td><td>pcb1 的板框层（layerId 11）没有任何线段，无法出 Gerber 与拼板。</td><td>在板框层绘制闭合板框，或从结构图导入。</td></tr>
+<tr><td><code>PCB-001</code></td><td><span class='sev' style='color:#d93025'>error</span></td><td>manufacturability</td><td>pcb1_1</td><td>pcb1_1 的板框层（layerId 11）没有任何线段，无法出 Gerber 与拼板。</td><td>在板框层绘制闭合板框，或从结构图导入。</td></tr>
+<tr><td><code>SCH-002</code></td><td><span class='sev' style='color:#d93025'>error</span></td><td>document</td><td>Schematic1/P1#842a6eb889a5bbd8, Schematic1/P1#697c5eead98de36f</td><td>位号 R1 在工程中出现 2 次。</td><td>按工程范围重新编号，或把重复器件改成独立位号。</td></tr>
+<tr><td><code>PCB-002</code></td><td><span class='sev' style='color:#b06000'>warn</span></td><td>manufacturability</td><td>pcb1</td><td>pcb1 上没有器件实例，可能尚未从原理图导入变更。</td><td>执行“从原理图导入变更”后再布局。</td></tr>
+<tr><td><code>PCB-002</code></td><td><span class='sev' style='color:#b06000'>warn</span></td><td>manufacturability</td><td>pcb1_1</td><td>pcb1_1 上没有器件实例，可能尚未从原理图导入变更。</td><td>执行“从原理图导入变更”后再布局。</td></tr>
+<tr><td><code>SCH-005</code></td><td><span class='sev' style='color:#b06000'>warn</span></td><td>document</td><td>Schematic1_1/P1</td><td>Schematic1_1/P1 上没有放置任何器件，可能是空页或未完成的图页。</td><td>删除空页，或补齐该页电路。</td></tr>
+</tbody>
+</table>
+</body>
+</html>

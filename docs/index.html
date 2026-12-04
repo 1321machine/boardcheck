@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BoardCheck 样例报告</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 48px auto; max-width: 900px; color: #222; }
+  h1 { font-size: 26px; margin-bottom: 4px; }
+  .meta { color: #666; margin-bottom: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .card { border: 1px solid #e5e5e5; border-radius: 10px; padding: 18px; text-decoration: none; color: inherit; }
+  .card:hover { border-color: #1a73e8; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .score { font-size: 34px; font-weight: 700; }
+  .name { font-weight: 600; margin-top: 6px; }
+  .desc { color: #333; font-size: 14px; margin-top: 6px; }
+  .sub { color: #888; font-size: 12px; margin-top: 6px; }
+  footer { margin-top: 32px; color: #888; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>BoardCheck 样例报告</h1>
+<div class="meta">嘉立创EDA <code>.eprj3</code> 工程审查 · 点开任意一张卡片查看完整报告</div>
+<div class="grid">
+<a class="card" href="samples/PowerBoard.html"><div class="score" style="color:#1e8e3e">97</div><div class="name">PowerBoard</div><div class="desc">电源板：VDD 缺去耦电容</div><div class="sub">一个真实会遇到的电源问题 · 问题 1 条</div></a>
+<a class="card" href="samples/BadBoard.html"><div class="score" style="color:#d93025">67</div><div class="name">BadBoard</div><div class="desc">问题板：重复位号 / 空图页 / 无板框</div><div class="sub">文档与制造性问题 · 问题 6 条</div></a>
+<a class="card" href="samples/NetBoard.html"><div class="score" style="color:#1e8e3e">91</div><div class="name">NetBoard</div><div class="desc">网表板：悬空引脚 / 单端网络 / 悬空导线</div><div class="sub">电气连通性问题 · 问题 3 条</div></a>
+<a class="card" href="samples/GoodBoard.html"><div class="score" style="color:#1e8e3e">100</div><div class="name">GoodBoard</div><div class="desc">正常板：0 问题、100 分</div><div class="sub">对照组 · 问题 0 条</div></a>
+</div>
+<footer>
+  仓库：<a href="https://github.com/1321machine/boardcheck">github.com/1321machine/boardcheck</a> ·
+  这些报告由 <code>scripts/gen_samples.py</code> 从仓库自带夹具自动生成
+</footer>
+</body>
+</html>
