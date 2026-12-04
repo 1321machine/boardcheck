@@ -13,7 +13,7 @@ from boardcheck.eprj3 import load_project
 from boardcheck.report import build_report
 from boardcheck.rules import run_rules
 
-BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
+BADBOARD = next((Path(__file__).parent / "fixtures" / "BadBoard").glob("*.eprj3"))
 
 
 class _Handler(BaseHTTPRequestHandler):
