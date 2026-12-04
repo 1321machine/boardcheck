@@ -13,8 +13,8 @@
 | 7 | 可被 Agent 调用 | 提供 MCP server 与 SKILL.md，任一 Agent 平台可调用 | `boardcheck/mcp_server.py`、`SKILL.md`、`docs/mcp.md` | ✅ 已完成（P2，stdio 自测 9 条） |
 | 8 | 模型可插拔 | ≥2 家模型厂商实测通过，记录模型名与版本 | `docs/models.md` | ⏳ 适配器已就绪（离线/mock 已测），真实厂商待 Key |
 | 9 | 修复闭环 | 修复后 DRC 不退化，报告自动 diff | `docs/fix-demo.md` | ✅ 已完成（P3：91→100 分，DRC 2→0） |
-| 10 | 可复现交付 | 新机器按 README 三条命令跑通 3 个案例 | README「快速开始」 | ⏳ 待做（P4） |
-| 11 | 演示视频 | 3 分钟内展示输入、操作、结果、异常处理 | 视频链接 | ⏳ 待做（P4） |
+| 10 | 可复现交付 | 新机器按 README 三条命令跑通 3 个案例 | [README「3 分钟演示」](../README.md) + `scripts/demo.py` | ✅ 已完成（一条命令跑通 4 个案例） |
+| 11 | 演示视频 | 3 分钟内展示输入、操作、结果、异常处理 | `docs/video-storyboard.md` | ⏳ 分镜已完成，待录制 |
 | 12 | 持续开发记录 | 仓库从立项起有连续 commit，非一次性上传 | GitHub commit 历史 | ⏳ 持续 |
 
 ## 变更记录

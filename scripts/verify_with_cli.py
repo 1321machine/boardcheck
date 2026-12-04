@@ -38,6 +38,11 @@ def run_exe(exe: str, args: list[str], timeout: int = 240) -> dict:
 
 
 def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("path", help=".eprj3 文件")
     ap.add_argument("--exe", default="D:/lceda-pro/lceda-pro.exe")

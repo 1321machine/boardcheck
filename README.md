@@ -19,6 +19,25 @@ DRC 只回答“几何与电气规则过不过”，回答不了工程师真正�
 
 BoardCheck 直接读取 `.eprj3`（纯文本、可 diff、可进 Git），建立“器件—网络—几何”模型，跑确定性的规则引擎，输出**带证据、带位置、带修复建议**的中文报告；再通过嘉立创EDA CLI 把其中的机械性修复落回工程，并复跑 DRC 验证。
 
+## 3 分钟演示
+
+```bash
+python scripts/demo.py            # 完整演示：审查 → DRC 对照 → 修复 → 复审 → DRC 复验
+python scripts/demo.py --skip-drc # 没有编辑器环境时只跑文件侧
+```
+
+实测输出（NetBoard 副本，脚本自动复制，不碰夹具）：
+
+```
+② 体检  score = 91  findings = 3
+③ 对照  DRC 警告 2 条：SHOWDANDLING / CHECKFLOATPIN；文件侧悬空引脚 1 / DRC 1
+④ 修复  删除悬空导线组 + 补 2 个 No-Connect
+⑤ 复审  score = 100  findings = 0
+⑥ 复验  DRC 警告 0 条
+```
+
+分镜与录制命令见 [docs/video-storyboard.md](docs/video-storyboard.md)。
+
 ## 快速开始
 
 ```bash
@@ -126,10 +145,10 @@ boardcheck/
 ## 路线图
 
 - [x] P0：`.eprj3` 解析、规则引擎骨架、报告输出、首个夹具与单测
-- [ ] P1：15 条规则、HTML 报告、CI
-- [ ] P2：MCP server + Agent Skill + 模型接入（≥2 家实测）
-- [ ] P3：安全修复闭环（改完复跑 DRC）
-- [ ] P4：README/验收表/演示视频/提交
+- [x] P1：11 条规则、Markdown/HTML 报告、4 个夹具、CI
+- [x] P2：MCP server + Agent Skill + 可插拔模型（离线降级）
+- [x] P3：与编辑器 DRC 交叉验证、安全修复闭环
+- [ ] P4：演示视频录制、README/验收表终稿、提交
 
 ## 许可
 
