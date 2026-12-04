@@ -22,7 +22,7 @@
 **证据**：6 个真实夹具 · 59 条单测 · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·
 修复闭环 91→100 分、DRC 2→0 · 一条命令复现：`python scripts/demo.py`
 
-**文档**：[验收表](docs/acceptance.md) · [架构](docs/architecture.md) · [接入 Agent](docs/mcp.md) ·
+**文档**：[验收表](docs/acceptance.md) · [规则清单](docs/rules.md) · [架构](docs/architecture.md) · [接入 Agent](docs/mcp.md) ·
 [修复实测](docs/fix-demo.md) · [视频分镜](docs/video-storyboard.md) · [逐字稿](docs/voiceover.md) · [提交对照](docs/submission.md)
 
 ---
@@ -41,6 +41,8 @@ DRC 只回答“几何与电气规则过不过”，回答不了工程师真正�
 BoardCheck 直接读取 `.eprj3`（纯文本、可 diff、可进 Git），建立“器件—网络—几何”模型，跑确定性的规则引擎，输出**带证据、带位置、带修复建议**的中文报告；再通过嘉立创EDA CLI 把其中的机械性修复落回工程，并复跑 DRC 验证。
 
 ## 3 分钟演示
+
+![BoardCheck 终端演示](docs/assets/demo.png)
 
 ```bash
 python scripts/demo.py            # 完整演示：审查 → DRC 对照 → 修复 → 复审 → DRC 复验
