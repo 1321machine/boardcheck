@@ -1,0 +1,305 @@
+"""BoardCheck —— 嘉立创EDA / EasyEDA 专业版 .eprj3 工程读取与建模。
+
+.eprj3 是文件夹化工程：一个 <工程名>.eprj3 索引 JSON + sch/ pcb/ panel/ 下的
+源码文件。源码每行一条记录，格式为：
+
+    {"type":"COMPONENT","ticket":1,"id":"e1"}||{"x":0,...}|
+
+即「头 JSON || 体 JSON |」，用 docType 区分 SYMBOL / FOOTPRINT / DEVICE / SCH_PAGE。
+本模块只做读取与结构化，不做任何写入。
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+__all__ = [
+    "Record",
+    "Document",
+    "Component",
+    "Page",
+    "Schematic",
+    "Pcb",
+    "Project",
+    "load_project",
+    "parse_source_file",
+]
+
+
+@dataclass
+class Record:
+    type: str
+    id: str | None
+    ticket: int | None
+    body: dict[str, Any]
+
+    @classmethod
+    def from_line(cls, line: str) -> "Record | None":
+        line = line.strip()
+        if not line or "||" not in line:
+            return None
+        head_text, body_text = line.split("||", 1)
+        body_text = body_text.rstrip()
+        if body_text.endswith("|"):
+            body_text = body_text[:-1]
+        try:
+            head = json.loads(head_text)
+            body = json.loads(body_text) if body_text.strip() else {}
+        except json.JSONDecodeError:
+            return None
+        return cls(
+            type=str(head.get("type", "")),
+            id=head.get("id"),
+            ticket=head.get("ticket"),
+            body=body if isinstance(body, dict) else {},
+        )
+
+
+@dataclass
+class Document:
+    doc_type: str
+    uuid: str
+    records: list[Record] = field(default_factory=list)
+
+    def of_type(self, *types: str) -> list[Record]:
+        wanted = set(types)
+        return [r for r in self.records if r.type in wanted]
+
+    def first(self, rec_type: str) -> Record | None:
+        for r in self.records:
+            if r.type == rec_type:
+                return r
+        return None
+
+
+@dataclass
+class Component:
+    """原理图 / PCB 上的一个器件实例。"""
+
+    doc_uuid: str
+    scope: str  # "sch" | "pcb"
+    ident: str
+    body: dict[str, Any]
+    attrs: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def designator(self) -> str | None:
+        value = self.attrs.get("Designator")
+        return value if isinstance(value, str) and value else None
+
+    @property
+    def value(self) -> str | None:
+        value = self.attrs.get("Value")
+        return value if isinstance(value, str) and value else None
+
+    @property
+    def supplier_part(self) -> str | None:
+        value = self.attrs.get("Supplier Part")
+        return value if isinstance(value, str) and value else None
+
+    @property
+    def device_name(self) -> str | None:
+        name = self.attrs.get("DeviceName")
+        if isinstance(name, dict):
+            name = name.get("name")
+        if isinstance(name, str) and name:
+            return name
+        return None
+
+    @property
+    def is_sheet_symbol(self) -> bool:
+        """图框 / 图纸符号不是真实器件，不参与元器件类规则。"""
+        if any(str(k).startswith("@") for k in self.attrs):
+            return True
+        name = self.device_name or ""
+        return "Drawing-Symbol" in name or "SHEET" in name.upper()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.ident,
+            "designator": self.designator,
+            "value": self.value,
+            "supplierPart": self.supplier_part,
+            "deviceName": self.device_name,
+            "x": self.body.get("x"),
+            "y": self.body.get("y"),
+            "rotation": self.body.get("rotation", self.body.get("angle")),
+            "sheet": self.scope == "sch",
+        }
+
+
+@dataclass
+class Page:
+    schematic: str
+    name: str
+    doc_uuid: str
+    components: list[Component] = field(default_factory=list)
+
+    @property
+    def real_components(self) -> list[Component]:
+        return [c for c in self.components if not c.is_sheet_symbol]
+
+
+@dataclass
+class Schematic:
+    name: str
+    path: Path
+    pages: list[Page] = field(default_factory=list)
+
+
+@dataclass
+class Pcb:
+    name: str
+    path: Path
+    components: list[Component] = field(default_factory=list)
+    outline_segments: int = 0
+    nets: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Project:
+    name: str
+    root: Path
+    index: dict[str, Any]
+    schematics: list[Schematic] = field(default_factory=list)
+    pcbs: list[Pcb] = field(default_factory=list)
+    documents: list[Document] = field(default_factory=list)
+
+    @property
+    def files(self) -> list[Path]:
+        out: list[Path] = []
+        for sch in self.schematics:
+            out.append(sch.path)
+        for pcb in self.pcbs:
+            out.append(pcb.path)
+        return out
+
+    def stats(self) -> dict[str, Any]:
+        pages = [p for s in self.schematics for p in s.pages]
+        comps = [c for p in pages for c in p.real_components]
+        pcb_comps = [c for b in self.pcbs for c in b.components]
+        return {
+            "name": self.name,
+            "root": str(self.root),
+            "schematics": [s.name for s in self.schematics],
+            "pages": len(pages),
+            "schematicComponents": len(comps),
+            "pcbs": [b.name for b in self.pcbs],
+            "pcbComponents": len(pcb_comps),
+            "files": len(self.files),
+            "format": self.index.get("format"),
+        }
+
+
+def parse_source_file(path: Path) -> list[Document]:
+    """把一个 .esch2 / .epcb2 / .epan2 解析成若干文档。"""
+    docs: list[Document] = []
+    current: Document | None = None
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for line in text.splitlines():
+        rec = Record.from_line(line)
+        if rec is None:
+            continue
+        if rec.type == "DOCHEAD":
+            doc_type = str(rec.body.get("docType", ""))
+            uuid = str(rec.body.get("uuid", ""))
+            current = Document(doc_type=doc_type, uuid=uuid)
+            docs.append(current)
+            continue
+        if current is not None:
+            current.records.append(rec)
+    return docs
+
+
+def _build_component(doc_uuid: str, scope: str, rec: Record, attrs_by_parent: dict[str, dict[str, Any]]) -> Component:
+    comp = Component(doc_uuid=doc_uuid, scope=scope, ident=str(rec.id), body=rec.body)
+    comp.attrs.update(attrs_by_parent.get(comp.ident, {}))
+    return comp
+
+
+def _collect_attrs(records: Iterable[Record]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for rec in records:
+        if rec.type != "ATTR":
+            continue
+        parent = rec.body.get("parentId")
+        key = rec.body.get("key")
+        if not parent or not key:
+            continue
+        out.setdefault(str(parent), {})[str(key)] = rec.body.get("value")
+    return out
+
+
+def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
+    sch = Schematic(name=sch_dir.name, path=sch_dir)
+    for src in sorted(sch_dir.glob("*.esch2")):
+        docs = parse_source_file(src)
+        for doc in docs:
+            if doc.doc_type != "SCH_PAGE":
+                continue
+            meta = doc.first("META")
+            title = str(meta.body.get("title")) if meta and meta.body.get("title") else src.stem
+            attrs = _collect_attrs(doc.records)
+            page = Page(schematic=sch_dir.name, name=title, doc_uuid=doc.uuid)
+            for rec in doc.records:
+                if rec.type == "COMPONENT" and rec.id:
+                    page.components.append(_build_component(doc.uuid, "sch", rec, attrs))
+            sch.pages.append(page)
+    return sch
+
+
+def _load_pcb(pcb_file: Path) -> Pcb:
+    pcb = Pcb(name=pcb_file.stem, path=pcb_file)
+    for doc in parse_source_file(pcb_file):
+        if doc.doc_type != "PCB":
+            # 设备/封装文档，PCB 业务记录在 docType=PCB 的文档里
+            continue
+        attrs = _collect_attrs(doc.records)
+        for rec in doc.records:
+            if rec.type == "COMPONENT" and rec.id:
+                pcb.components.append(_build_component(doc.uuid, "pcb", rec, attrs))
+            elif rec.type == "POLY":
+                if rec.body.get("layerId") == 11:
+                    pcb.outline_segments += 1
+            elif rec.type == "NET":
+                name = rec.body.get("name") or rec.body.get("netName")
+                if isinstance(name, str) and name:
+                    pcb.nets.append(name)
+    return pcb
+
+
+def load_project(path: str | Path) -> Project:
+    """读取一个 .eprj3 工程（传入 .eprj3 文件或其所在目录）。"""
+    p = Path(path)
+    if p.is_dir():
+        candidates = sorted(p.glob("*.eprj3"))
+        if not candidates:
+            raise FileNotFoundError(f"目录下没有 .eprj3 索引文件: {p}")
+        p = candidates[0]
+    index = json.loads(p.read_text(encoding="utf-8"))
+    root = p.parent
+    project = Project(name=str(index.get("name") or p.stem), root=root, index=index)
+
+    sch_root = root / "sch"
+    if sch_root.is_dir():
+        for sch_dir in sorted([d for d in sch_root.iterdir() if d.is_dir()]):
+            project.schematics.append(_load_schematic(root, sch_dir))
+
+    pcb_root = root / "pcb"
+    if pcb_root.is_dir():
+        for pcb_file in sorted(pcb_root.glob("*.epcb2")):
+            project.pcbs.append(_load_pcb(pcb_file))
+
+    for src in list(pcb_root.glob("*")) if pcb_root.is_dir() else []:
+        pass
+
+    for sch in project.schematics:
+        for src in sch.path.glob("*.esch2"):
+            project.documents.extend(parse_source_file(src))
+    for pcb in project.pcbs:
+        project.documents.extend(parse_source_file(pcb.path))
+
+    return project

@@ -1,0 +1,87 @@
+"""BoardCheck 命令行入口。
+
+用法：
+    python -m boardcheck inspect <工程.eprj3> [--json out.json] [--md out.md]
+    python -m boardcheck rules
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .eprj3 import load_project
+from .report import build_report, to_markdown
+from .rules import RULES, run_rules
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    project = load_project(args.path)
+    findings = run_rules(project, only=set(args.only) if args.only else None)
+    report = build_report(project, findings)
+
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.json:
+        Path(args.json).write_text(text, encoding="utf-8")
+    else:
+        print(text)
+
+    if args.md:
+        Path(args.md).write_text(to_markdown(report), encoding="utf-8")
+
+    sev = report["summary"]["bySeverity"]
+    print(
+        f"[boardcheck] {project.name}: score={report['score']} "
+        f"error={sev.get('error', 0)} warn={sev.get('warn', 0)} info={sev.get('info', 0)}",
+        file=sys.stderr,
+    )
+
+    if args.fail_on == "none":
+        return 0
+    if args.fail_on == "error" and sev.get("error", 0) > 0:
+        return 2
+    if args.fail_on == "warn" and (sev.get("error", 0) + sev.get("warn", 0)) > 0:
+        return 2
+    return 0
+
+
+def _cmd_rules(_args: argparse.Namespace) -> int:
+    rows = [{"id": r.id, "title": r.title, "dimension": r.dimension, "description": r.description} for r in RULES]
+    print(json.dumps(rows, ensure_ascii=False, indent=2))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="boardcheck", description="嘉立创EDA .eprj3 工程审查工具")
+    parser.add_argument("--version", action="version", version=f"boardcheck {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_inspect = sub.add_parser("inspect", help="审查一个 .eprj3 工程")
+    p_inspect.add_argument("path", help=".eprj3 索引文件或其所在目录")
+    p_inspect.add_argument("--json", help="把 JSON 报告写到该文件（默认打印到 stdout）")
+    p_inspect.add_argument("--md", help="额外写一份 Markdown 报告")
+    p_inspect.add_argument("--only", nargs="*", help="只运行指定规则，如 --only SCH-001 PCB-001")
+    p_inspect.add_argument(
+        "--fail-on",
+        choices=["error", "warn", "none"],
+        default="none",
+        help="达到该级别时以退出码 2 结束（便于 CI）",
+    )
+    p_inspect.set_defaults(func=_cmd_inspect)
+
+    p_rules = sub.add_parser("rules", help="列出全部规则")
+    p_rules.set_defaults(func=_cmd_rules)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

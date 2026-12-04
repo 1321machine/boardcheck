@@ -1,0 +1,94 @@
+# BoardCheck（板检）
+
+> 面向嘉立创EDA专业版 `.eprj3` 工程的 **AI 设计审查与修复 Agent**：把“能出图”变成“能交付”。
+
+`#嘉立创EDA AI生态热身赛`
+
+---
+
+## 它解决什么问题
+
+DRC 只回答“几何与电气规则过不过”，回答不了工程师真正关心的四类问题：
+
+| 维度 | DRC 管不到的典型问题 |
+|---|---|
+| 电气 | 单引脚网络、NC 未标注、同名网络、悬空使能脚 |
+| 电源 | 去耦缺失、线宽与电流不匹配、地回流跨分割 |
+| 可制造 | 丝印压焊盘、器件间距、板边距离、测试点覆盖率 |
+| 可采购 / 文档 | 缺立创编号、位号重复、Value 缺失、BOM 与原理图不一致 |
+
+BoardCheck 直接读取 `.eprj3`（纯文本、可 diff、可进 Git），建立“器件—网络—几何”模型，跑确定性的规则引擎，输出**带证据、带位置、带修复建议**的中文报告；再通过嘉立创EDA CLI 把其中的机械性修复落回工程，并复跑 DRC 验证。
+
+## 快速开始
+
+```bash
+# 环境：Python 3.10+，无需第三方依赖
+python -m boardcheck inspect path/to/MyProject.eprj3 --json report.json --md report.md
+python -m boardcheck rules          # 查看全部规则
+```
+
+输出示例：
+
+```
+[boardcheck] BoardCheckFixture: score=72 error=2 warn=4 info=0
+```
+
+## 规则（MVP，持续扩充）
+
+| 规则 | 级别 | 维度 | 说明 | 修复方式 |
+| --- | --- | --- | --- | --- |
+| SCH-001 | error | 文档 | 器件缺 Designator | 手动/自动补 |
+| SCH-002 | error | 文档 | 位号重复 | 手动重编号 |
+| SCH-003 | warn | 文档 | 器件缺 Value | 手动/自动补 |
+| SCH-004 | info | 采购 | 缺 Supplier Part（立创编号） | 手动补 |
+| SCH-005 | warn | 文档 | 图页无器件 | 删除空页或补齐 |
+| SCH-006 | error | 文档 | 工程没有原理图 | — |
+| PCB-001 | error | 可制造 | PCB 无板框（layerId 11） | 手动绘制 |
+| PCB-002 | warn | 可制造 | PCB 无器件（未导入变更） | 执行导入 |
+| PCB-003 | warn | 可制造 | 工程没有 PCB | — |
+
+## 测试案例
+
+| # | 夹具 | 场景 | 预期 |
+|---|---|---|---|
+| 1 | `tests/fixtures/BoardCheckFixture` | 空工程（只有图框与空 PCB） | 6 条问题、score=72、退出码 0 |
+| 2 | 待补（问题板） | 待补 | 待补 |
+| 3 | 待补（正常板） | 待补 | 待补 |
+
+运行：
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## 目录结构
+
+```
+boardcheck/
+├── boardcheck/
+│   ├── eprj3.py     # .eprj3 读取与建模（记录层 / 器件 / 网络 / PCB）
+│   ├── rules.py     # 规则引擎（确定性、可单测）
+│   ├── report.py    # JSON / Markdown 报告
+│   └── cli.py       # 命令行入口
+├── tests/           # 单元测试 + 真实工程夹具
+└── docs/acceptance.md  # 目标验收表
+```
+
+## 设计取舍
+
+- **只读优先**：审查阶段绝不写工程，避免“体检把板子改坏”。
+- **确定性内核 + 可选 LLM**：规则引擎不依赖模型即可运行，测试可复现；模型只负责解释、排序与修复建议，接不上模型也能用。
+- **模型可插拔**：任何 OpenAI 兼容端点均可接入，便于统计多厂商兼容性。
+- **不重复造 DRC**：几何/电气规则交给 DRC，BoardCheck 只做 DRC 之上的“设计意图”层。
+
+## 路线图
+
+- [x] P0：`.eprj3` 解析、规则引擎骨架、报告输出、首个夹具与单测
+- [ ] P1：15 条规则、HTML 报告、CI
+- [ ] P2：MCP server + Agent Skill + 模型接入（≥2 家实测）
+- [ ] P3：安全修复闭环（改完复跑 DRC）
+- [ ] P4：README/验收表/演示视频/提交
+
+## 许可
+
+MIT

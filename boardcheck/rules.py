@@ -1,0 +1,278 @@
+"""BoardCheck 规则引擎（MVP）。
+
+规则是确定性的、可单测的：输入 Project，输出 Finding 列表。
+每条规则都带维度（dimension）、严重度与修复建议，便于报告与 Agent 使用。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from .eprj3 import Project
+
+__all__ = ["Finding", "Rule", "RULES", "run_rules", "score_findings", "summarize"]
+
+SEVERITY_PENALTY = {"error": 8, "warn": 3, "info": 1}
+
+
+@dataclass
+class Finding:
+    rule: str
+    severity: str  # error | warn | info
+    dimension: str  # electrical | power | manufacturability | supply | document
+    title: str
+    message: str
+    location: str
+    refs: list[str] = field(default_factory=list)
+    fix: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "rule": self.rule,
+            "severity": self.severity,
+            "dimension": self.dimension,
+            "title": self.title,
+            "message": self.message,
+            "location": self.location,
+            "refs": self.refs,
+            "fix": self.fix,
+        }
+
+
+@dataclass
+class Rule:
+    id: str
+    title: str
+    dimension: str
+    check: Callable[[Project], list[Finding]]
+    description: str = ""
+
+
+def _rule_sch_missing_designator(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            for comp in page.real_components:
+                if not comp.designator:
+                    out.append(
+                        Finding(
+                            rule="SCH-001",
+                            severity="error",
+                            dimension="document",
+                            title="器件缺少位号",
+                            message=f"{sch.name}/{page.name} 有一个器件没有 Designator，无法生成 BOM 与贴片坐标。",
+                            location=f"{sch.name}/{page.name}",
+                            refs=[comp.ident],
+                            fix="在原理图属性中补 Designator（如 R1、C2），或让编辑器重新编号。",
+                        )
+                    )
+    return out
+
+
+def _rule_sch_duplicate_designator(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    seen: dict[str, list[str]] = {}
+    for sch in project.schematics:
+        for page in sch.pages:
+            for comp in page.real_components:
+                if comp.designator:
+                    seen.setdefault(comp.designator, []).append(f"{sch.name}/{page.name}#{comp.ident}")
+    for designator, places in sorted(seen.items()):
+        if len(places) > 1:
+            out.append(
+                Finding(
+                    rule="SCH-002",
+                    severity="error",
+                    dimension="document",
+                    title="位号重复",
+                    message=f"位号 {designator} 在工程中出现 {len(places)} 次。",
+                    location=", ".join(places),
+                    refs=[designator],
+                    fix="按工程范围重新编号，或把重复器件改成独立位号。",
+                )
+            )
+    return out
+
+
+def _rule_sch_missing_value(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            for comp in page.real_components:
+                if comp.value is None:
+                    out.append(
+                        Finding(
+                            rule="SCH-003",
+                            severity="warn",
+                            dimension="document",
+                            title="器件缺少 Value",
+                            message=f"{comp.designator or comp.ident} 没有 Value，BOM 与贴片文件会缺参数。",
+                            location=f"{sch.name}/{page.name}",
+                            refs=[comp.designator or comp.ident],
+                            fix="补 Value（阻容值 / 型号），或确认该器件属于不贴装件。",
+                        )
+                    )
+    return out
+
+
+def _rule_sch_missing_supplier(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            for comp in page.real_components:
+                if not comp.supplier_part:
+                    out.append(
+                        Finding(
+                            rule="SCH-004",
+                            severity="info",
+                            dimension="supply",
+                            title="器件缺少供应商编号",
+                            message=f"{comp.designator or comp.ident} 没有 Supplier Part（立创编号），无法一键下单与查库存。",
+                            location=f"{sch.name}/{page.name}",
+                            refs=[comp.designator or comp.ident],
+                            fix="在器件属性里补 Supplier Part（C 开头编号），或使用带编号的系统库器件。",
+                        )
+                    )
+    return out
+
+
+def _rule_sch_empty_page(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            if not page.real_components:
+                out.append(
+                    Finding(
+                        rule="SCH-005",
+                        severity="warn",
+                        dimension="document",
+                        title="图页没有器件",
+                        message=f"{sch.name}/{page.name} 上没有放置任何器件，可能是空页或未完成的图页。",
+                        location=f"{sch.name}/{page.name}",
+                        refs=[],
+                        fix="删除空页，或补齐该页电路。",
+                    )
+                )
+    return out
+
+
+def _rule_no_schematic(project: Project) -> list[Finding]:
+    if project.schematics:
+        return []
+    return [
+        Finding(
+            rule="SCH-006",
+            severity="error",
+            dimension="document",
+            title="工程没有原理图",
+            message="工程里没有 sch/ 目录或没有 .esch2，无法进行原理图级审查。",
+            location=str(project.root),
+            fix="在工程中新建原理图并保存。",
+        )
+    ]
+
+
+def _rule_pcb_no_outline(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for pcb in project.pcbs:
+        if pcb.outline_segments == 0:
+            out.append(
+                Finding(
+                    rule="PCB-001",
+                    severity="error",
+                    dimension="manufacturability",
+                    title="PCB 缺少板框",
+                    message=f"{pcb.name} 的板框层（layerId 11）没有任何线段，无法出 Gerber 与拼板。",
+                    location=pcb.name,
+                    fix="在板框层绘制闭合板框，或从结构图导入。",
+                )
+            )
+    return out
+
+
+def _rule_pcb_no_components(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for pcb in project.pcbs:
+        if not pcb.components:
+            out.append(
+                Finding(
+                    rule="PCB-002",
+                    severity="warn",
+                    dimension="manufacturability",
+                    title="PCB 上没有器件",
+                    message=f"{pcb.name} 上没有器件实例，可能尚未从原理图导入变更。",
+                    location=pcb.name,
+                    fix="执行“从原理图导入变更”后再布局。",
+                )
+            )
+    return out
+
+
+def _rule_no_pcb(project: Project) -> list[Finding]:
+    if project.pcbs:
+        return []
+    return [
+        Finding(
+            rule="PCB-003",
+            severity="warn",
+            dimension="manufacturability",
+            title="工程没有 PCB",
+            message="工程里没有 pcb/ 目录或没有 .epcb2，制造性维度无法审查。",
+            location=str(project.root),
+            fix="新建 PCB 并保存。",
+        )
+    ]
+
+
+RULES: list[Rule] = [
+    Rule("SCH-001", "器件缺少位号", "document", _rule_sch_missing_designator, "Designator 为空会导致 BOM/贴片文件缺项"),
+    Rule("SCH-002", "位号重复", "document", _rule_sch_duplicate_designator, "同一位号出现多次会导致 BOM 合并错误"),
+    Rule("SCH-003", "器件缺少 Value", "document", _rule_sch_missing_value, "阻容/型号缺失影响 BOM 与可读性"),
+    Rule("SCH-004", "器件缺少供应商编号", "supply", _rule_sch_missing_supplier, "缺少立创编号无法查库存与下单"),
+    Rule("SCH-005", "图页没有器件", "document", _rule_sch_empty_page, "空图页通常意味着未完成"),
+    Rule("SCH-006", "工程没有原理图", "document", _rule_no_schematic, "没有原理图无法审查"),
+    Rule("PCB-001", "PCB 缺少板框", "manufacturability", _rule_pcb_no_outline, "板框缺失无法出 Gerber"),
+    Rule("PCB-002", "PCB 上没有器件", "manufacturability", _rule_pcb_no_components, "未导入变更"),
+    Rule("PCB-003", "工程没有 PCB", "manufacturability", _rule_no_pcb, "缺少 PCB 文档"),
+]
+
+
+def run_rules(project: Project, only: set[str] | None = None) -> list[Finding]:
+    findings: list[Finding] = []
+    for rule in RULES:
+        if only and rule.id not in only:
+            continue
+        try:
+            findings.extend(rule.check(project))
+        except Exception as exc:  # 单条规则失败不应中断整次审查
+            findings.append(
+                Finding(
+                    rule=rule.id,
+                    severity="warn",
+                    dimension=rule.dimension,
+                    title=f"规则执行失败：{rule.title}",
+                    message=f"{type(exc).__name__}: {exc}",
+                    location=str(project.root),
+                    fix="请把该工程反馈给 BoardCheck 维护者。",
+                )
+            )
+    order = {"error": 0, "warn": 1, "info": 2}
+    findings.sort(key=lambda f: (order.get(f.severity, 9), f.rule))
+    return findings
+
+
+def score_findings(findings: list[Finding]) -> int:
+    score = 100
+    for f in findings:
+        score -= SEVERITY_PENALTY.get(f.severity, 1)
+    return max(0, score)
+
+
+def summarize(findings: list[Finding]) -> dict[str, Any]:
+    by_sev = {"error": 0, "warn": 0, "info": 0}
+    by_dim: dict[str, int] = {}
+    for f in findings:
+        by_sev[f.severity] = by_sev.get(f.severity, 0) + 1
+        by_dim[f.dimension] = by_dim.get(f.dimension, 0) + 1
+    return {"bySeverity": by_sev, "byDimension": by_dim, "total": len(findings)}
