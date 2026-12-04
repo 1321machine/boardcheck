@@ -109,6 +109,24 @@ def _cmd_fix(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diff(args: argparse.Namespace) -> int:
+    from .report import diff_reports, to_diff_markdown
+
+    before = build_report(load_project(args.before), run_rules(load_project(args.before)))
+    after = build_report(load_project(args.after), run_rules(load_project(args.after)))
+    diff = diff_reports(before, after)
+    print(to_diff_markdown(diff))
+    if args.md:
+        Path(args.md).write_text(to_diff_markdown(diff), encoding="utf-8")
+    if args.json:
+        Path(args.json).write_text(json.dumps(diff, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(
+        f"[boardcheck] score {diff['before']['score']} -> {diff['after']['score']} "
+        f"(resolved {len(diff['resolved'])}, introduced {len(diff['introduced'])})"
+    )
+    return 0
+
+
 def _cmd_mcp(_args: argparse.Namespace) -> int:
     from .mcp_server import serve
 
@@ -158,6 +176,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_fix.add_argument("--apply", action="store_true", help="真正写入（默认只打印计划）")
     p_fix.add_argument("--no-backup", action="store_true", help="不生成 .bak 备份（不推荐）")
     p_fix.set_defaults(func=_cmd_fix)
+
+    p_diff = sub.add_parser("diff", help="对比两份工程/两个版本的审查结果（改版复验）")
+    p_diff.add_argument("before", help="旧版本 .eprj3")
+    p_diff.add_argument("after", help="新版本 .eprj3")
+    p_diff.add_argument("--md", help="把对比报告写成 Markdown")
+    p_diff.add_argument("--json", help="把对比结果写成 JSON")
+    p_diff.set_defaults(func=_cmd_diff)
     return parser
 
 

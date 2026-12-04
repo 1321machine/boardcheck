@@ -9,7 +9,7 @@ from typing import Any
 from .eprj3 import Project
 from .rules import Finding, score_findings, summarize
 
-__all__ = ["build_report", "to_markdown", "to_html", "TOOL_VERSION"]
+__all__ = ["build_report", "to_markdown", "to_html", "diff_reports", "to_diff_markdown", "TOOL_VERSION"]
 
 TOOL_VERSION = "0.1.0"
 
@@ -119,3 +119,47 @@ def to_html(report: dict[str, Any]) -> str:
 </body>
 </html>
 """
+def _finding_key(f: dict[str, Any]) -> tuple:
+    return (f["rule"], f["location"], tuple(f.get("refs") or []))
+
+
+def diff_reports(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """比较两份报告：修复了哪些、新引入了哪些、分数变化。"""
+    old = {_finding_key(f): f for f in before.get("findings", [])}
+    new = {_finding_key(f): f for f in after.get("findings", [])}
+    resolved = [old[k] for k in old.keys() - new.keys()]
+    introduced = [new[k] for k in new.keys() - old.keys()]
+    return {
+        "before": {"name": before.get("project", {}).get("name"), "score": before.get("score"), "total": len(old)},
+        "after": {"name": after.get("project", {}).get("name"), "score": after.get("score"), "total": len(new)},
+        "scoreDelta": (after.get("score") or 0) - (before.get("score") or 0),
+        "resolved": resolved,
+        "introduced": introduced,
+        "unchanged": [new[k] for k in new.keys() & old.keys()],
+    }
+
+
+def to_diff_markdown(diff: dict[str, Any]) -> str:
+    b, a = diff["before"], diff["after"]
+    lines = [
+        f"# 改版对比：{b['name']} → {a['name']}",
+        "",
+        f"- 评分：{b['score']} → {a['score']}（{diff['scoreDelta']:+d}）",
+        f"- 问题数：{b['total']} → {a['total']}",
+        f"- 已修复 {len(diff['resolved'])} 条 / 新引入 {len(diff['introduced'])} 条 / 未变化 {len(diff['unchanged'])} 条",
+        "",
+    ]
+    if diff["resolved"]:
+        lines.append("## 已修复")
+        lines.append("")
+        lines += [f"- [{f['severity']}] {f['rule']} @ {f['location']}：{f['message']}" for f in diff["resolved"]]
+        lines.append("")
+    if diff["introduced"]:
+        lines.append("## 新引入")
+        lines.append("")
+        lines += [f"- [{f['severity']}] {f['rule']} @ {f['location']}：{f['message']}" for f in diff["introduced"]]
+        lines.append("")
+    if not diff["resolved"] and not diff["introduced"]:
+        lines.append("两份报告的规则命中完全一致。")
+        lines.append("")
+    return "\n".join(lines)

@@ -4,6 +4,23 @@
 
 `#嘉立创EDA AI生态热身赛`
 
+**一句话**：读取嘉立创EDA 的 `.eprj3` 工程，重建「器件—引脚—导线—网络」模型，跑 12 条规则，
+输出带位置与修复建议的评审报告，并把机械性问题直接改回去，改完用编辑器 DRC 复验。
+
+| 想做什么 | 命令 | 说明 |
+|---|---|---|
+| 体检 | `python -m boardcheck inspect x.eprj3 --html r.html` | 打分 + 逐条问题 + 修复建议 |
+| 改版对比 | `python -m boardcheck diff old.eprj3 new.eprj3` | 已修复 / 新引入 / 分数变化 |
+| 一键修复 | `python -m boardcheck fix x.eprj3 --apply` | 悬空导线、悬空引脚（自动备份） |
+| 接入 Agent | `python -m boardcheck mcp` | MCP stdio，任意客户端可调 |
+| 讲人话 | `python -m boardcheck explain x.eprj3` | 任意 OpenAI 兼容模型，无模型自动降级 |
+
+**证据**：4 个真实夹具 · 50 条单测 · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·
+修复闭环 91→100 分、DRC 2→0 · 一条命令复现：`python scripts/demo.py`
+
+**文档**：[验收表](docs/acceptance.md) · [架构](docs/architecture.md) · [接入 Agent](docs/mcp.md) ·
+[修复实测](docs/fix-demo.md) · [视频分镜](docs/video-storyboard.md) · [提交对照](docs/submission.md)
+
 ---
 
 ## 它解决什么问题
