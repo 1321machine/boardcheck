@@ -7,7 +7,7 @@
 | 1 | 读取任意 `.eprj3` 工程 | 对给定工程输出器件/图页/PCB 统计，字段与工程实际一致 | `python -m boardcheck inspect <proj> --json` 输出 | ✅ 已完成（P0） |
 | 2 | 规则引擎可独立运行 | 不联网、不接模型即可产出报告 | `python -m boardcheck inspect` | ✅ 已完成（P0） |
 | 3 | 规则可被单测覆盖 | `python -m unittest discover -s tests` 全绿 | tests/ 输出 | ✅ 已完成（P0，11 条） |
-| 4 | 至少 3 个可运行测试案例 | 正常板 / 问题板 / 边界板各一个夹具，预期结果写入 README | `tests/fixtures/` + README 表格 | ✅ 已完成（3/3） |
+| 4 | 至少 3 个可运行测试案例 | 正常板 / 问题板 / 边界板 / 网表板各一个夹具，预期结果写入 README | `tests/fixtures/` + README 表格 | ✅ 已完成（4/4） |
 | 5 | 报告可直接给工程师看 | Markdown/HTML 报告含位置、证据、修复建议 | `reports/*.md`、`--html` | ✅ 已完成（P1） |
 | 6 | 与 CLI 真实联动 | 通过 `lceda-pro invoke` 读取工程并复跑 DRC | `scripts/verify_with_cli.py` | ⏳ 待做（P2） |
 | 7 | 可被 Agent 调用 | 提供 MCP server 与 SKILL.md，任一 Agent 平台可调用 | `mcp/`、`SKILL.md` | ⏳ 待做（P2） |

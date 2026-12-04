@@ -13,6 +13,7 @@ from boardcheck.rules import RULES, run_rules, score_findings
 FIXTURE = Path(__file__).parent / "fixtures" / "BoardCheckFixture" / "BoardCheckFixture.eprj3"
 BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
 GOODBOARD = Path(__file__).parent / "fixtures" / "GoodBoard" / "GoodBoard.eprj3"
+NETBOARD = Path(__file__).parent / "fixtures" / "NetBoard" / "NetBoard.eprj3"
 
 
 class TestRecord(unittest.TestCase):
@@ -138,6 +139,42 @@ class TestGoodBoard(unittest.TestCase):
     def test_clean_score(self) -> None:
         self.assertEqual(self.findings, [])
         self.assertEqual(score_findings(self.findings), 100)
+
+
+class TestNetlist(unittest.TestCase):
+    """案例 4：网表级检查 —— 悬空引脚 + 单引脚网络。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.project = load_project(NETBOARD)
+        cls.page = cls.project.schematics[0].pages[0]
+        cls.nets = cls.page.nets()
+        cls.findings = run_rules(cls.project)
+
+    def test_pin_geometry(self) -> None:
+        r1 = [c for c in self.page.real_components if c.designator == "R1"][0]
+        xs = sorted(round(p.x) for p in r1.pins)
+        self.assertEqual(xs, [280, 320])
+        self.assertTrue(all(round(p.y) == 600 for p in r1.pins))
+
+    def test_wires_and_nets(self) -> None:
+        self.assertEqual(len(self.page.wires), 3)
+        named = {n.name: n for n in self.nets if n.name}
+        self.assertEqual(sorted(named), ["VIN", "VOUT"])
+        self.assertEqual(len(named["VIN"].pins), 2)
+        self.assertEqual(len(named["VOUT"].pins), 2)
+
+    def test_netlist_findings(self) -> None:
+        by_rule = sorted(f.rule for f in self.findings)
+        self.assertEqual(by_rule, ["SCH-007", "SCH-008"])
+
+    def test_floating_pin_is_the_cap_pin(self) -> None:
+        floating = next(f for f in self.findings if f.rule == "SCH-007")
+        self.assertIn("C1", floating.message)
+
+    def test_single_pin_net_is_r1(self) -> None:
+        single = next(f for f in self.findings if f.rule == "SCH-008")
+        self.assertIn("R1", single.message)
 
 
 class TestReport(unittest.TestCase):

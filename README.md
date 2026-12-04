@@ -43,6 +43,8 @@ python -m boardcheck rules          # 查看全部规则
 | SCH-004 | info | 采购 | 缺 Supplier Part（立创编号） | 手动补 |
 | SCH-005 | warn | 文档 | 图页无器件 | 删除空页或补齐 |
 | SCH-006 | error | 文档 | 工程没有原理图 | — |
+| SCH-007 | warn | 电气 | 引脚悬空（未连线且未标 NC） | 补线或标 No-Connect |
+| SCH-008 | warn | 电气 | 网络只有 1 个引脚 | 补另一端连接 |
 | PCB-001 | error | 可制造 | PCB 无板框（layerId 11） | 手动绘制 |
 | PCB-002 | warn | 可制造 | PCB 无器件（未导入变更） | 执行导入 |
 | PCB-003 | warn | 可制造 | 工程没有 PCB | — |
@@ -54,6 +56,7 @@ python -m boardcheck rules          # 查看全部规则
 | 1 | `tests/fixtures/BoardCheckFixture` | 空工程（只有图框与空 PCB） | 6 条问题、score=72、退出码 0 |
 | 2 | `tests/fixtures/BadBoard` | 问题板：重复位号 R1、空图页、无板框 | 6 条问题、score=67（含 2 条 error） |
 | 3 | `tests/fixtures/GoodBoard` | 正常板：位号唯一、值/编号可解析、有板框、PCB 已导入 | 0 条问题、score=100、退出码 0 |
+| 4 | `tests/fixtures/NetBoard` | 网表板：1 个悬空引脚 + 1 个单引脚网络 | 2 条 warn、score=94 |
 
 运行：
 

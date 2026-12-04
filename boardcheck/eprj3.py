@@ -12,9 +12,12 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
+
+from .nets import Net, Pin, Wire, build_nets
 
 __all__ = [
     "Record",
@@ -90,6 +93,7 @@ class Component:
     attrs: dict[str, Any] = field(default_factory=dict)
     device_uuid: str | None = None
     device_attrs: dict[str, Any] = field(default_factory=dict)
+    pins: list[Pin] = field(default_factory=list)
 
     def _effective(self, key: str) -> str | None:
         value = self.attrs.get(key)
@@ -154,10 +158,18 @@ class Page:
     name: str
     doc_uuid: str
     components: list[Component] = field(default_factory=list)
+    wires: list[Wire] = field(default_factory=list)
 
     @property
     def real_components(self) -> list[Component]:
         return [c for c in self.components if not c.is_sheet_symbol]
+
+    @property
+    def pins(self) -> list[Pin]:
+        return [p for c in self.real_components for p in c.pins]
+
+    def nets(self) -> list[Net]:
+        return build_nets(self.pins, self.wires)
 
 
 @dataclass
@@ -292,21 +304,116 @@ def _collect_devices(docs: Iterable[Document]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _collect_symbol_pins(docs: Iterable[Document]) -> dict[str, list[Record]]:
+    """PART id -> 该符号的 PIN 记录（坐标相对符号原点）。"""
+    out: dict[str, list[Record]] = {}
+    for doc in docs:
+        if doc.doc_type != "SYMBOL":
+            continue
+        for rec in doc.records:
+            if rec.type == "PIN":
+                part_id = rec.body.get("partId")
+                if isinstance(part_id, str) and part_id:
+                    out.setdefault(part_id, []).append(rec)
+    return out
+
+
+def _transform_pin(px: float, py: float, body: dict[str, Any], ox: float, oy: float) -> tuple[float, float]:
+    """把符号内的引脚坐标换算成图页绝对坐标（文件里的 rotation 是顺时针角）。"""
+    if body.get("isMirror"):
+        px = -px
+    rotation = body.get("rotation") or 0
+    api_angle = (360 - float(rotation)) % 360
+    if api_angle:
+        rad = math.radians(api_angle)
+        cos_a, sin_a = math.cos(rad), math.sin(rad)
+        px, py = px * cos_a - py * sin_a, px * sin_a + py * cos_a
+    return ox + px, oy + py
+
+
+def _build_page(
+    doc: Document,
+    sch_name: str,
+    title: str,
+    symbol_pins: dict[str, list[Record]],
+) -> Page:
+    attrs = _collect_attrs(doc.records)
+    page = Page(schematic=sch_name, name=title, doc_uuid=doc.uuid)
+    nc_pin_ids = {
+        str(rec.body.get("parentId"))
+        for rec in doc.records
+        if rec.type == "ATTR" and rec.body.get("key") == "NO_CONNECT" and str(rec.body.get("value")).lower() == "yes"
+    }
+
+    for rec in doc.records:
+        if rec.type != "COMPONENT" or not rec.id:
+            continue
+        comp = _build_component(doc.uuid, "sch", rec, attrs, None)
+        ox = float(rec.body.get("x") or 0)
+        oy = float(rec.body.get("y") or 0)
+        part_id = rec.body.get("partId")
+        for pin_rec in symbol_pins.get(str(part_id), []):
+            px, py = _transform_pin(
+                float(pin_rec.body.get("x") or 0), float(pin_rec.body.get("y") or 0), rec.body, ox, oy
+            )
+            pin_ident = f"{comp.ident}-{pin_rec.id}"
+            comp.pins.append(
+                Pin(
+                    ident=pin_ident,
+                    component=comp.ident,
+                    designator=comp.designator,
+                    number=str(pin_rec.body.get("number") or pin_rec.body.get("name") or pin_rec.id),
+                    x=px,
+                    y=py,
+                    no_connect=pin_ident in nc_pin_ids,
+                )
+            )
+        page.components.append(comp)
+
+    # 导线：WIRE 是组，LINE 是段，网络名是挂在组上的 ATTR
+    wires: dict[str, Wire] = {}
+    net_names = {
+        str(rec.body.get("parentId")): str(rec.body.get("value"))
+        for rec in doc.records
+        if rec.type == "ATTR" and rec.body.get("key") == "NET"
+    }
+    for rec in doc.records:
+        if rec.type == "WIRE" and rec.id:
+            wires[str(rec.id)] = Wire(ident=str(rec.id), net_name=net_names.get(str(rec.id)))
+    for rec in doc.records:
+        if rec.type != "LINE":
+            continue
+        group = rec.body.get("lineGroup")
+        if not group or str(group) not in wires:
+            continue
+        wires[str(group)].segments.append(
+            (
+                float(rec.body.get("startX") or 0),
+                float(rec.body.get("startY") or 0),
+                float(rec.body.get("endX") or 0),
+                float(rec.body.get("endY") or 0),
+            )
+        )
+    page.wires = list(wires.values())
+    return page
+
+
 def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
     sch = Schematic(name=sch_dir.name, path=sch_dir)
     for src in sorted(sch_dir.glob("*.esch2")):
         docs = parse_source_file(src)
         devices = _collect_devices(docs)
+        symbol_pins = _collect_symbol_pins(docs)
         for doc in docs:
             if doc.doc_type != "SCH_PAGE":
                 continue
             meta = doc.first("META")
             title = str(meta.body.get("title")) if meta and meta.body.get("title") else src.stem
-            attrs = _collect_attrs(doc.records)
-            page = Page(schematic=sch_dir.name, name=title, doc_uuid=doc.uuid)
-            for rec in doc.records:
-                if rec.type == "COMPONENT" and rec.id:
-                    page.components.append(_build_component(doc.uuid, "sch", rec, attrs, devices))
+            page = _build_page(doc, sch_dir.name, title, symbol_pins)
+            # device 属性回退需要 devices 映射，这里补一次
+            for comp in page.components:
+                if comp.device_uuid and comp.device_uuid in devices:
+                    comp.device_attrs = devices[comp.device_uuid]
             sch.pages.append(page)
     return sch
 

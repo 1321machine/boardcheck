@@ -225,6 +225,59 @@ def _rule_no_pcb(project: Project) -> list[Finding]:
     ]
 
 
+def _rule_sch_floating_pin(project: Project) -> list[Finding]:
+    """引脚既没接导线，也没标 No-Connect。
+
+    只在"这一页已经开始画线"时检查——刚摆完器件、还没连线的页面不刷屏。
+    """
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            if not page.wires:
+                continue
+            connected = {p.ident for net in page.nets() for p in net.pins}
+            for pin in page.pins:
+                if pin.ident in connected or pin.no_connect:
+                    continue
+                out.append(
+                    Finding(
+                        rule="SCH-007",
+                        severity="warn",
+                        dimension="electrical",
+                        title="引脚悬空",
+                        message=f"{pin.label} 没有连到任何导线，也没有 No-Connect 标记。",
+                        location=f"{sch.name}/{page.name}",
+                        refs=[pin.label],
+                        fix="补连线；若是有意不接，请放置 No-Connect 标记，避免评审与 DRC 误判。",
+                    )
+                )
+    return out
+
+
+def _rule_sch_single_pin_net(project: Project) -> list[Finding]:
+    out: list[Finding] = []
+    for sch in project.schematics:
+        for page in sch.pages:
+            if not page.wires:
+                continue
+            for net in page.nets():
+                if len(net.pins) == 1:
+                    pin = net.pins[0]
+                    out.append(
+                        Finding(
+                            rule="SCH-008",
+                            severity="warn",
+                            dimension="electrical",
+                            title="网络只有 1 个引脚",
+                            message=f"{net.display} 只连了 {pin.label} 一个引脚，另一头悬空或漏连。",
+                            location=f"{sch.name}/{page.name}",
+                            refs=[pin.label],
+                            fix="补齐网络另一端的连接，或删除这段多余导线。",
+                        )
+                    )
+    return out
+
+
 RULES: list[Rule] = [
     Rule("SCH-001", "器件缺少位号", "document", _rule_sch_missing_designator, "Designator 为空会导致 BOM/贴片文件缺项"),
     Rule("SCH-002", "位号重复", "document", _rule_sch_duplicate_designator, "同一位号出现多次会导致 BOM 合并错误"),
@@ -232,6 +285,8 @@ RULES: list[Rule] = [
     Rule("SCH-004", "器件缺少供应商编号", "supply", _rule_sch_missing_supplier, "缺少立创编号无法查库存与下单"),
     Rule("SCH-005", "图页没有器件", "document", _rule_sch_empty_page, "空图页通常意味着未完成"),
     Rule("SCH-006", "工程没有原理图", "document", _rule_no_schematic, "没有原理图无法审查"),
+    Rule("SCH-007", "引脚悬空", "electrical", _rule_sch_floating_pin, "引脚未连线且未标 No-Connect"),
+    Rule("SCH-008", "网络只有 1 个引脚", "electrical", _rule_sch_single_pin_net, "单端网络通常是漏连"),
     Rule("PCB-001", "PCB 缺少板框", "manufacturability", _rule_pcb_no_outline, "板框缺失无法出 Gerber"),
     Rule("PCB-002", "PCB 上没有器件", "manufacturability", _rule_pcb_no_components, "未导入变更"),
     Rule("PCB-003", "工程没有 PCB", "manufacturability", _rule_no_pcb, "缺少 PCB 文档"),
