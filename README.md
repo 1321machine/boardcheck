@@ -52,8 +52,8 @@ python -m boardcheck rules          # 查看全部规则
 | # | 夹具 | 场景 | 预期 |
 |---|---|---|---|
 | 1 | `tests/fixtures/BoardCheckFixture` | 空工程（只有图框与空 PCB） | 6 条问题、score=72、退出码 0 |
-| 2 | 待补（问题板） | 待补 | 待补 |
-| 3 | 待补（正常板） | 待补 | 待补 |
+| 2 | `tests/fixtures/BadBoard` | 问题板：重复位号 R1、空图页、无板框 | 6 条问题、score=67（含 2 条 error） |
+| 3 | 待补（正常板 / 改版前后对比） | 待补 | 待补 |
 
 运行：
 

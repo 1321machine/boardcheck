@@ -11,6 +11,7 @@ from boardcheck.report import build_report, to_markdown
 from boardcheck.rules import RULES, run_rules, score_findings
 
 FIXTURE = Path(__file__).parent / "fixtures" / "BoardCheckFixture" / "BoardCheckFixture.eprj3"
+BADBOARD = Path(__file__).parent / "fixtures" / "BadBoard" / "BadBoard.eprj3"
 
 
 class TestRecord(unittest.TestCase):
@@ -79,6 +80,37 @@ class TestRules(unittest.TestCase):
     def test_score_monotonic(self) -> None:
         self.assertEqual(score_findings([]), 100)
         self.assertLess(score_findings(self.findings), 100)
+
+
+class TestBadBoard(unittest.TestCase):
+    """案例 2：问题板 —— 重复位号 + 空图页 + 空 PCB。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.project = load_project(BADBOARD)
+        cls.components = [c for s in cls.project.schematics for p in s.pages for c in p.real_components]
+        cls.findings = run_rules(cls.project)
+
+    def test_components(self) -> None:
+        self.assertEqual(len(self.components), 2)
+        self.assertEqual(sorted(c.designator or "" for c in self.components), ["R1", "R1"])
+
+    def test_device_attribute_fallback(self) -> None:
+        """器件 ATTR 为空时应回退到 DEVICE 文档的 attributes。"""
+        resistor = next(c for c in self.components if c.device_attrs)
+        self.assertTrue(resistor.value, "Value 应能从 DEVICE 回退解析")
+        self.assertEqual(resistor.supplier_part, "C21190")
+        self.assertEqual(resistor.manufacturer_part, "0603WAF1001T5E")
+
+    def test_expected_findings(self) -> None:
+        got = sorted(f.rule for f in self.findings)
+        self.assertEqual(got, ["PCB-001", "PCB-001", "PCB-002", "PCB-002", "SCH-002", "SCH-005"])
+        self.assertEqual(score_findings(self.findings), 67)
+
+    def test_duplicate_designator_detail(self) -> None:
+        dup = next(f for f in self.findings if f.rule == "SCH-002")
+        self.assertIn("R1", dup.message)
+        self.assertEqual(dup.severity, "error")
 
 
 class TestReport(unittest.TestCase):

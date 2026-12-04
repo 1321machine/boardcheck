@@ -77,13 +77,28 @@ class Document:
 
 @dataclass
 class Component:
-    """原理图 / PCB 上的一个器件实例。"""
+    """原理图 / PCB 上的一个器件实例。
+
+    器件自身的 ATTR 里 Value / Supplier Part 常常是 null，表示"沿用器件库定义"；
+    真正的值在 DEVICE 文档的 META.attributes 里，因此这里做一层回退解析。
+    """
 
     doc_uuid: str
     scope: str  # "sch" | "pcb"
     ident: str
     body: dict[str, Any]
     attrs: dict[str, Any] = field(default_factory=dict)
+    device_uuid: str | None = None
+    device_attrs: dict[str, Any] = field(default_factory=dict)
+
+    def _effective(self, key: str) -> str | None:
+        value = self.attrs.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+        fallback = self.device_attrs.get(key)
+        if isinstance(fallback, str) and fallback.strip():
+            return fallback
+        return None
 
     @property
     def designator(self) -> str | None:
@@ -92,13 +107,15 @@ class Component:
 
     @property
     def value(self) -> str | None:
-        value = self.attrs.get("Value")
-        return value if isinstance(value, str) and value else None
+        return self._effective("Value")
 
     @property
     def supplier_part(self) -> str | None:
-        value = self.attrs.get("Supplier Part")
-        return value if isinstance(value, str) and value else None
+        return self._effective("Supplier Part")
+
+    @property
+    def manufacturer_part(self) -> str | None:
+        return self._effective("Manufacturer Part")
 
     @property
     def device_name(self) -> str | None:
@@ -214,9 +231,36 @@ def parse_source_file(path: Path) -> list[Document]:
     return docs
 
 
-def _build_component(doc_uuid: str, scope: str, rec: Record, attrs_by_parent: dict[str, dict[str, Any]]) -> Component:
+def _device_uuid_of(comp_attrs: dict[str, Any]) -> str | None:
+    """从器件的 ATTR 里解析它引用的 DEVICE 文档 uuid。"""
+    direct = comp_attrs.get("Device")
+    if isinstance(direct, str) and direct:
+        return direct
+    name = comp_attrs.get("DeviceName")
+    if isinstance(name, str):
+        try:
+            name = json.loads(name)
+        except json.JSONDecodeError:
+            name = None
+    if isinstance(name, dict):
+        uuid = name.get("uuid")
+        if isinstance(uuid, str) and uuid:
+            return uuid
+    return None
+
+
+def _build_component(
+    doc_uuid: str,
+    scope: str,
+    rec: Record,
+    attrs_by_parent: dict[str, dict[str, Any]],
+    devices: dict[str, dict[str, Any]] | None = None,
+) -> Component:
     comp = Component(doc_uuid=doc_uuid, scope=scope, ident=str(rec.id), body=rec.body)
     comp.attrs.update(attrs_by_parent.get(comp.ident, {}))
+    comp.device_uuid = _device_uuid_of(comp.attrs)
+    if devices and comp.device_uuid:
+        comp.device_attrs = devices.get(comp.device_uuid, {})
     return comp
 
 
@@ -233,10 +277,26 @@ def _collect_attrs(records: Iterable[Record]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _collect_devices(docs: Iterable[Document]) -> dict[str, dict[str, Any]]:
+    """DEVICE 文档的 META.attributes 才是器件的"真实定义"（Value/Supplier Part/封装等）。"""
+    out: dict[str, dict[str, Any]] = {}
+    for doc in docs:
+        if doc.doc_type != "DEVICE":
+            continue
+        meta = doc.first("META")
+        if not meta:
+            continue
+        attrs = meta.body.get("attributes")
+        if isinstance(attrs, dict):
+            out[doc.uuid] = attrs
+    return out
+
+
 def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
     sch = Schematic(name=sch_dir.name, path=sch_dir)
     for src in sorted(sch_dir.glob("*.esch2")):
         docs = parse_source_file(src)
+        devices = _collect_devices(docs)
         for doc in docs:
             if doc.doc_type != "SCH_PAGE":
                 continue
@@ -246,21 +306,23 @@ def _load_schematic(project_dir: Path, sch_dir: Path) -> Schematic:
             page = Page(schematic=sch_dir.name, name=title, doc_uuid=doc.uuid)
             for rec in doc.records:
                 if rec.type == "COMPONENT" and rec.id:
-                    page.components.append(_build_component(doc.uuid, "sch", rec, attrs))
+                    page.components.append(_build_component(doc.uuid, "sch", rec, attrs, devices))
             sch.pages.append(page)
     return sch
 
 
 def _load_pcb(pcb_file: Path) -> Pcb:
     pcb = Pcb(name=pcb_file.stem, path=pcb_file)
-    for doc in parse_source_file(pcb_file):
+    docs = parse_source_file(pcb_file)
+    devices = _collect_devices(docs)
+    for doc in docs:
         if doc.doc_type != "PCB":
             # 设备/封装文档，PCB 业务记录在 docType=PCB 的文档里
             continue
         attrs = _collect_attrs(doc.records)
         for rec in doc.records:
             if rec.type == "COMPONENT" and rec.id:
-                pcb.components.append(_build_component(doc.uuid, "pcb", rec, attrs))
+                pcb.components.append(_build_component(doc.uuid, "pcb", rec, attrs, devices))
             elif rec.type == "POLY":
                 if rec.body.get("layerId") == 11:
                     pcb.outline_segments += 1
@@ -292,9 +354,6 @@ def load_project(path: str | Path) -> Project:
     if pcb_root.is_dir():
         for pcb_file in sorted(pcb_root.glob("*.epcb2")):
             project.pcbs.append(_load_pcb(pcb_file))
-
-    for src in list(pcb_root.glob("*")) if pcb_root.is_dir() else []:
-        pass
 
     for sch in project.schematics:
         for src in sch.path.glob("*.esch2"):
