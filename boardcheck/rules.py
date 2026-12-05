@@ -422,6 +422,37 @@ def _rule_pcb_trace_min_width(project: Project) -> list[Finding]:
     return out
 
 
+def _rule_pcb_component_overlap(project: Project) -> list[Finding]:
+    """两个器件的焊盘占位矩形相交 —— 基本等于"摆到一起了"。"""
+    out: list[Finding] = []
+    for pcb in project.pcbs:
+        comps = [c for c in pcb.components if c.bbox]
+        for i in range(len(comps)):
+            for j in range(i + 1, len(comps)):
+                a, b = comps[i], comps[j]
+                ax1, ay1, ax2, ay2 = a.bbox  # type: ignore[misc]
+                bx1, by1, bx2, by2 = b.bbox  # type: ignore[misc]
+                overlap_x = min(ax2, bx2) - max(ax1, bx1)
+                overlap_y = min(ay2, by2) - max(ay1, by1)
+                if overlap_x <= 0 or overlap_y <= 0:
+                    continue
+                name_a = a.designator or a.ident
+                name_b = b.designator or b.ident
+                out.append(
+                    Finding(
+                        rule="PCB-006",
+                        severity="error",
+                        dimension="manufacturability",
+                        title="器件占位重叠",
+                        message=f"{name_a} 与 {name_b} 的焊盘占位重叠 {overlap_x:.1f} × {overlap_y:.1f} mil。",
+                        location=pcb.name,
+                        refs=[name_a, name_b],
+                        fix="移开器件或调整布局，重叠会导致贴片无法放置。",
+                    )
+                )
+    return out
+
+
 RULES: list[Rule] = [
     Rule("SCH-001", "器件缺少位号", "document", _rule_sch_missing_designator, "Designator 为空会导致 BOM/贴片文件缺项"),
     Rule("SCH-002", "位号重复", "document", _rule_sch_duplicate_designator, "同一位号出现多次会导致 BOM 合并错误"),
@@ -438,6 +469,7 @@ RULES: list[Rule] = [
     Rule("PCB-003", "工程没有 PCB", "manufacturability", _rule_no_pcb, "缺少 PCB 文档"),
     Rule("PCB-004", "电源走线偏细", "power", _rule_pcb_power_trace_width, "电源网络线宽低于建议值"),
     Rule("PCB-005", "走线宽度低于工艺下限", "manufacturability", _rule_pcb_trace_min_width, "线宽小于 4 mil"),
+    Rule("PCB-006", "器件占位重叠", "manufacturability", _rule_pcb_component_overlap, "两个器件的焊盘占位相交"),
 ]
 
 

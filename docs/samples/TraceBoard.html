@@ -7,7 +7,7 @@
   body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 32px; color: #222; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .meta { color: #666; font-size: 13px; margin-bottom: 20px; }
-  .score { display: inline-block; font-size: 40px; font-weight: 700; color: #1e8e3e; }
+  .score { display: inline-block; font-size: 40px; font-weight: 700; color: #b06000; }
   .cards { display: flex; gap: 16px; margin: 16px 0 24px; }
   .card { border: 1px solid #e3e3e3; border-radius: 8px; padding: 12px 18px; min-width: 110px; }
   .card b { display: block; font-size: 22px; }
@@ -19,20 +19,21 @@
 </head>
 <body>
 <h1>BoardCheck 审查报告 · TraceBoard</h1>
-<div class="meta">生成时间 2026-12-05T22:46:32+08:00 · 工程 <code>C:\Users\19608\Documents\deepseek-harness\default-workspace\boardcheck\tests\fixtures\TraceBoard</code></div>
-<div class="score">94<span style="font-size:16px;color:#888"> / 100</span></div>
+<div class="meta">生成时间 2026-12-05T22:49:20+08:00 · 工程 <code>C:\Users\19608\Documents\deepseek-harness\default-workspace\boardcheck\tests\fixtures\TraceBoard</code></div>
+<div class="score">86<span style="font-size:16px;color:#888"> / 100</span></div>
 <div class="cards">
   <div class="card">原理图<b>1</b></div>
   <div class="card">图页<b>1</b></div>
   <div class="card">器件<b>3</b></div>
   <div class="card">PCB<b>1</b></div>
-  <div class="card">error<b>0</b></div>
+  <div class="card">error<b>1</b></div>
   <div class="card">warn<b>2</b></div>
   <div class="card">info<b>0</b></div>
 </div>
 <table>
 <thead><tr><th>规则</th><th>级别</th><th>维度</th><th>位置</th><th>问题</th><th>建议</th></tr></thead>
 <tbody>
+<tr><td><code>PCB-006</code></td><td><span class='sev' style='color:#d93025'>error</span></td><td>manufacturability</td><td>pcb1</td><td>C1 与 R1 的焊盘占位重叠 86.6 × 34.0 mil。</td><td>移开器件或调整布局，重叠会导致贴片无法放置。</td></tr>
 <tr><td><code>PCB-004</code></td><td><span class='sev' style='color:#b06000'>warn</span></td><td>power</td><td>pcb1</td><td>VCC 网络有 1 段走线宽度 6 mil，低于建议的 12 mil。</td><td>加宽电源走线或改用铺铜；1oz 铜、1A 电流约需 20 mil。</td></tr>
 <tr><td><code>PCB-005</code></td><td><span class='sev' style='color:#b06000'>warn</span></td><td>manufacturability</td><td>pcb1</td><td>pcb1 有 1 段走线窄于 4 mil（最小 3 mil）。</td><td>把线宽提到 4 mil 以上，或与板厂确认最小线宽。</td></tr>
 </tbody>

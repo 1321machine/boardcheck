@@ -67,8 +67,8 @@ jobs:
           python - <<'PY'
           import json
           r = json.load(open('/tmp/trace.json', encoding='utf-8'))
-          assert [f['rule'] for f in r['findings']] == ['PCB-004', 'PCB-005'], r['findings']
-          assert r['score'] == 94, r['score']
+          assert [f['rule'] for f in r['findings']] == ['PCB-006', 'PCB-004', 'PCB-005'], r['findings']
+          assert r['score'] == 86, r['score']
           print('case 6 ok')
           PY
 

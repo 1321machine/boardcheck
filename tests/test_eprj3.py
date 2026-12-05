@@ -283,9 +283,24 @@ class TestPcbTraceRules(unittest.TestCase):
         self.assertEqual(len(thin), 1)
         self.assertIn("3", thin[0].message)
 
+    def test_component_bboxes(self) -> None:
+        boxes = {c.designator: c.bbox for c in self.pcb.components if c.bbox}
+        self.assertEqual(sorted(boxes), ["C1", "R1", "R2"])
+        for box in boxes.values():
+            x1, y1, x2, y2 = box
+            self.assertLess(x1, x2)
+            self.assertLess(y1, y2)
+
+    def test_overlap_rule(self) -> None:
+        overlap = [f for f in self.findings if f.rule == "PCB-006"]
+        self.assertEqual(len(overlap), 1)
+        self.assertIn("C1", overlap[0].message)
+        self.assertIn("R1", overlap[0].message)
+        self.assertEqual(overlap[0].severity, "error")
+
     def test_score(self) -> None:
-        self.assertEqual(sorted(f.rule for f in self.findings), ["PCB-004", "PCB-005"])
-        self.assertEqual(score_findings(self.findings), 94)
+        self.assertEqual(sorted(f.rule for f in self.findings), ["PCB-004", "PCB-005", "PCB-006"])
+        self.assertEqual(score_findings(self.findings), 86)
 
 
 class TestReport(unittest.TestCase):

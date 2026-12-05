@@ -95,6 +95,7 @@ class Component:
     device_attrs: dict[str, Any] = field(default_factory=dict)
     device_tags: list[str] = field(default_factory=list)
     pins: list[Pin] = field(default_factory=list)
+    bbox: tuple[float, float, float, float] | None = None
 
     def _effective(self, key: str) -> str | None:
         value = self.attrs.get(key)
@@ -499,7 +500,66 @@ def _load_pcb(pcb_file: Path) -> Pcb:
                     )
                 except (TypeError, ValueError):
                     pass
+    _attach_component_bboxes(pcb, docs)
     return pcb
+
+
+def _collect_footprints(docs: Iterable[Document]) -> dict[str, list[tuple[float, float, float, float]]]:
+    """封装 -> 焊盘矩形列表 [(cx, cy, w, h)]（相对封装原点），按文档 uuid 与名称双键索引。"""
+    out: dict[str, list[tuple[float, float, float, float]]] = {}
+    for doc in docs:
+        if doc.doc_type != "FOOTPRINT":
+            continue
+        meta = doc.first("META")
+        name = str(meta.body.get("title")) if meta and meta.body.get("title") else ""
+        if not name:
+            continue
+        pads: list[tuple[float, float, float, float]] = []
+        for rec in doc.records:
+            if rec.type != "PAD":
+                continue
+            body = rec.body
+            pad = body.get("defaultPad") or {}
+            try:
+                cx = float(body.get("centerX") or 0)
+                cy = float(body.get("centerY") or 0)
+                w = float(pad.get("width") or 0)
+                h = float(pad.get("height") or 0)
+            except (TypeError, ValueError):
+                continue
+            if w > 0 and h > 0:
+                pads.append((cx, cy, w, h))
+        if pads:
+            out[doc.uuid] = pads
+            if name:
+                out[name] = pads
+    return out
+
+
+def _attach_component_bboxes(pcb: "Pcb", docs: Iterable[Document]) -> None:
+    """用封装焊盘的外接矩形估算器件占位，供间距/重叠检查使用。"""
+    footprints = _collect_footprints(docs)
+    for comp in pcb.components:
+        fp_name = str(comp.attrs.get("Footprint") or "")
+        pads = footprints.get(fp_name)
+        if not pads:
+            continue
+        try:
+            cx = float(comp.body.get("x") or 0)
+            cy = float(comp.body.get("y") or 0)
+            angle = float(comp.body.get("angle") or 0) % 360
+        except (TypeError, ValueError):
+            continue
+        rad = math.radians(angle)
+        cos_a, sin_a = math.cos(rad), math.sin(rad)
+        xs: list[float] = []
+        ys: list[float] = []
+        for px, py, w, h in pads:
+            for dx, dy in ((-w / 2, -h / 2), (w / 2, h / 2)):
+                lx, ly = px + dx, py + dy
+                xs.append(cx + lx * cos_a - ly * sin_a)
+                ys.append(cy + lx * sin_a + ly * cos_a)
+        comp.bbox = (min(xs), min(ys), max(xs), max(ys))
 
 
 def load_project(path: str | Path) -> Project:
