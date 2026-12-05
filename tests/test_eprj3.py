@@ -23,6 +23,7 @@ GOODBOARD = _index("GoodBoard")
 NETBOARD = _index("NetBoard")
 ROTBOARD = _index("RotBoard")
 POWERBOARD = _index("PowerBoard")
+TRACEBOARD = _index("TraceBoard")
 
 
 class TestRecord(unittest.TestCase):
@@ -254,6 +255,37 @@ class TestPowerDecoupling(unittest.TestCase):
     def test_score(self) -> None:
         self.assertEqual(len(self.findings), 1)
         self.assertEqual(score_findings(self.findings), 97)
+
+
+class TestPcbTraceRules(unittest.TestCase):
+    """案例 7：PCB 侧 —— 电源走线偏细、线宽低于工艺下限。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.project = load_project(TRACEBOARD)
+        cls.pcb = cls.project.pcbs[0]
+        cls.findings = run_rules(cls.project)
+
+    def test_traces_parsed(self) -> None:
+        self.assertEqual(len(self.pcb.traces), 4)
+        widths = sorted(t.width for t in self.pcb.traces)
+        self.assertEqual(widths, [3, 6, 6, 20])
+
+    def test_power_trace_rule(self) -> None:
+        power = [f for f in self.findings if f.rule == "PCB-004"]
+        self.assertEqual(len(power), 1)
+        self.assertIn("VCC", power[0].message)
+        self.assertIn("6", power[0].message)
+        self.assertEqual(power[0].dimension, "power")
+
+    def test_min_width_rule(self) -> None:
+        thin = [f for f in self.findings if f.rule == "PCB-005"]
+        self.assertEqual(len(thin), 1)
+        self.assertIn("3", thin[0].message)
+
+    def test_score(self) -> None:
+        self.assertEqual(sorted(f.rule for f in self.findings), ["PCB-004", "PCB-005"])
+        self.assertEqual(score_findings(self.findings), 94)
 
 
 class TestReport(unittest.TestCase):

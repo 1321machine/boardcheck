@@ -182,12 +182,30 @@ class Schematic:
 
 
 @dataclass
+class Trace:
+    """PCB 上的一段走线。"""
+
+    net: str | None
+    layer: int | None
+    width: float | None
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+
+    @property
+    def length(self) -> float:
+        return ((self.x2 - self.x1) ** 2 + (self.y2 - self.y1) ** 2) ** 0.5
+
+
+@dataclass
 class Pcb:
     name: str
     path: Path
     components: list[Component] = field(default_factory=list)
     outline_segments: int = 0
     nets: list[str] = field(default_factory=list)
+    traces: list[Trace] = field(default_factory=list)
 
 
 @dataclass
@@ -465,6 +483,22 @@ def _load_pcb(pcb_file: Path) -> Pcb:
                 name = rec.body.get("name") or rec.body.get("netName")
                 if isinstance(name, str) and name:
                     pcb.nets.append(name)
+            elif rec.type == "LINE":
+                body = rec.body
+                try:
+                    pcb.traces.append(
+                        Trace(
+                            net=(body.get("netName") or None),
+                            layer=body.get("layerId"),
+                            width=body.get("width"),
+                            x1=float(body.get("startX") or 0),
+                            y1=float(body.get("startY") or 0),
+                            x2=float(body.get("endX") or 0),
+                            y2=float(body.get("endY") or 0),
+                        )
+                    )
+                except (TypeError, ValueError):
+                    pass
     return pcb
 
 

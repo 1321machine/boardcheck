@@ -371,6 +371,57 @@ def _rule_sch_power_decoupling(project: Project) -> list[Finding]:
     return out
 
 
+def _rule_pcb_power_trace_width(project: Project) -> list[Finding]:
+    """电源网络走线过细：1oz 铜、1A 电流大约需要 20 mil 线宽。"""
+    out: list[Finding] = []
+    for pcb in project.pcbs:
+        thin: dict[str, list[float]] = {}
+        for trace in pcb.traces:
+            if not trace.net or not trace.width:
+                continue
+            if not POWER_NET_RE.search(trace.net):
+                continue
+            if trace.width < 12:
+                thin.setdefault(trace.net, []).append(trace.width)
+        for net, widths in sorted(thin.items()):
+            out.append(
+                Finding(
+                    rule="PCB-004",
+                    severity="warn",
+                    dimension="power",
+                    title="电源走线偏细",
+                    message=f"{net} 网络有 {len(widths)} 段走线宽度 {min(widths):g} mil，低于建议的 12 mil。",
+                    location=pcb.name,
+                    refs=[net],
+                    fix="加宽电源走线或改用铺铜；1oz 铜、1A 电流约需 20 mil。",
+                )
+            )
+    return out
+
+
+def _rule_pcb_trace_min_width(project: Project) -> list[Finding]:
+    """走线宽度低于常规工艺下限（4 mil ≈ 0.1 mm）。"""
+    out: list[Finding] = []
+    for pcb in project.pcbs:
+        too_thin = [t for t in pcb.traces if t.width and t.width < 4]
+        if not too_thin:
+            continue
+        nets = sorted({t.net or "(无网络)" for t in too_thin})
+        out.append(
+            Finding(
+                rule="PCB-005",
+                severity="warn",
+                dimension="manufacturability",
+                title="走线宽度低于工艺下限",
+                message=f"{pcb.name} 有 {len(too_thin)} 段走线窄于 4 mil（最小 {min(t.width for t in too_thin):g} mil）。",
+                location=pcb.name,
+                refs=nets[:5],
+                fix="把线宽提到 4 mil 以上，或与板厂确认最小线宽。",
+            )
+        )
+    return out
+
+
 RULES: list[Rule] = [
     Rule("SCH-001", "器件缺少位号", "document", _rule_sch_missing_designator, "Designator 为空会导致 BOM/贴片文件缺项"),
     Rule("SCH-002", "位号重复", "document", _rule_sch_duplicate_designator, "同一位号出现多次会导致 BOM 合并错误"),
@@ -385,6 +436,8 @@ RULES: list[Rule] = [
     Rule("PCB-001", "PCB 缺少板框", "manufacturability", _rule_pcb_no_outline, "板框缺失无法出 Gerber"),
     Rule("PCB-002", "PCB 上没有器件", "manufacturability", _rule_pcb_no_components, "未导入变更"),
     Rule("PCB-003", "工程没有 PCB", "manufacturability", _rule_no_pcb, "缺少 PCB 文档"),
+    Rule("PCB-004", "电源走线偏细", "power", _rule_pcb_power_trace_width, "电源网络线宽低于建议值"),
+    Rule("PCB-005", "走线宽度低于工艺下限", "manufacturability", _rule_pcb_trace_min_width, "线宽小于 4 mil"),
 ]
 
 
