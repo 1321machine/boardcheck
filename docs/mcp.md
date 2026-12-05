@@ -23,6 +23,7 @@
 | `inspect_project` | 审查工程，返回完整报告 |
 | `project_stats` | 只读结构统计 |
 | `list_rules` | 规则清单 |
+| `review_brief` | 面向人/AI 的审查简报（结论 + 分级 + 下一步） |
 
 自检（不依赖任何客户端）：
 

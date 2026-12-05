@@ -17,7 +17,7 @@ from typing import Any, Callable
 
 from . import __version__
 from .eprj3 import load_project
-from .report import build_report
+from .report import build_report, to_brief
 from .rules import RULES, run_rules
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -55,6 +55,14 @@ def _tool_rules(_arguments: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _tool_brief(arguments: dict[str, Any]) -> str:
+    path = arguments.get("path")
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("缺少参数 path（.eprj3 文件或工程目录）")
+    project = load_project(path)
+    return to_brief(build_report(project, run_rules(project)))
+
+
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "inspect_project",
@@ -83,12 +91,22 @@ TOOLS: list[dict[str, Any]] = [
         "description": "列出 BoardCheck 当前支持的全部规则及其维度。",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    {
+        "name": "review_brief",
+        "description": "输出一段可直接转述给用户的审查简报：结论、error/warn 分级与下一步建议（比完整报告短）。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"path": {"type": "string", "description": ".eprj3 索引文件路径或工程目录"}},
+            "required": ["path"],
+        },
+    },
 ]
 
 _HANDLERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "inspect_project": _tool_inspect,
     "project_stats": _tool_stats,
     "list_rules": _tool_rules,
+    "review_brief": _tool_brief,
 }
 
 MCP_SERVER = {"name": "boardcheck", "version": __version__}
@@ -131,7 +149,7 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
             payload = handler(arguments)
         except Exception as exc:  # 工具错误要作为结果返回，而不是协议错误
             return ok({"content": [{"type": "text", "text": f"{type(exc).__name__}: {exc}"}], "isError": True})
-        text = json.dumps(payload, ensure_ascii=False, indent=2)
+        text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, indent=2)
         return ok({"content": [{"type": "text", "text": text}], "isError": False})
     return err(-32601, f"不支持的方法: {method}")
 

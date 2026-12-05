@@ -127,6 +127,17 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_brief(args: argparse.Namespace) -> int:
+    from .report import to_brief
+
+    project = load_project(args.path)
+    text = to_brief(build_report(project, run_rules(project)))
+    print(text)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    return 0
+
+
 def _cmd_mcp(_args: argparse.Namespace) -> int:
     from .mcp_server import serve
 
@@ -183,6 +194,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--md", help="把对比报告写成 Markdown")
     p_diff.add_argument("--json", help="把对比结果写成 JSON")
     p_diff.set_defaults(func=_cmd_diff)
+
+    p_brief = sub.add_parser("brief", help="输出给 AI/人快速阅读的审查简报（比完整报告短）")
+    p_brief.add_argument("path", help=".eprj3 索引文件或其所在目录")
+    p_brief.add_argument("--out", help="把简报写到文件")
+    p_brief.set_defaults(func=_cmd_brief)
     return parser
 
 

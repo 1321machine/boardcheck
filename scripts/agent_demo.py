@@ -102,8 +102,11 @@ def main() -> int:
         stats = json.loads(client.call_tool("project_stats", {"path": str(target)})["content"][0]["text"])
         print(f"④ project_stats: 图页 {stats['pages']} / 原理图器件 {stats['schematicComponents']} / PCB {len(stats['pcbs'])}")
 
+        brief = client.call_tool("review_brief", {"path": str(target)})["content"][0]["text"]
+        print(f"⑤ review_brief: {brief.splitlines()[0]}")
+
         rules = json.loads(client.call_tool("list_rules", {})["content"][0]["text"])
-        print(f"⑤ list_rules: {len(rules)} 条（{', '.join(r['id'] for r in rules)}）")
+        print(f"⑥ list_rules: {len(rules)} 条（{', '.join(r['id'] for r in rules)}）")
     finally:
         client.close()
 

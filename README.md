@@ -19,6 +19,7 @@
 | 改版对比 | `python -m boardcheck diff old.eprj3 new.eprj3` | 已修复 / 新引入 / 分数变化 |
 | 一键修复 | `python -m boardcheck fix x.eprj3 --apply` | 悬空导线、悬空引脚（自动备份） |
 | 接入 Agent | `python -m boardcheck mcp` | MCP stdio，任意客户端可调 |
+| 简报 | `python -m boardcheck brief x.eprj3` | 给 AI/人快速阅读的结论与下一步 |
 | 讲人话 | `python -m boardcheck explain x.eprj3` | 任意 OpenAI 兼容模型，无模型自动降级 |
 
 **证据**：7 个真实夹具 · 65 条单测 · 提交前自检 `python scripts/preflight.py` · 与编辑器 DRC 交叉验证（`CHECKFLOATPIN`/`SHOWDANDLING`）·

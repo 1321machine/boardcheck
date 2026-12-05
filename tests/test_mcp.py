@@ -32,7 +32,7 @@ class TestMcpProtocol(unittest.TestCase):
         resp = handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         assert resp is not None
         names = [t["name"] for t in resp["result"]["tools"]]
-        self.assertEqual(names, ["inspect_project", "project_stats", "list_rules"])
+        self.assertEqual(names, ["inspect_project", "project_stats", "list_rules", "review_brief"])
         for tool in TOOLS:
             self.assertIn("inputSchema", tool)
 
@@ -75,6 +75,13 @@ class TestMcpTools(unittest.TestCase):
         rules = json.loads(result["content"][0]["text"])
         self.assertGreaterEqual(len(rules), 10)
         self.assertIn("SCH-001", [r["id"] for r in rules])
+
+    def test_review_brief_returns_text(self) -> None:
+        result = self._call("review_brief", {"path": str(BADBOARD)})
+        self.assertFalse(result["isError"])
+        text = result["content"][0]["text"]
+        self.assertIn("工程 BadBoard", text)
+        self.assertIn("必须先改", text)
 
 
 class TestServeLoop(unittest.TestCase):

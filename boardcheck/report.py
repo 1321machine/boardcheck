@@ -9,7 +9,7 @@ from typing import Any
 from .eprj3 import Project
 from .rules import Finding, score_findings, summarize
 
-__all__ = ["build_report", "to_markdown", "to_html", "diff_reports", "to_diff_markdown", "TOOL_VERSION"]
+__all__ = ["build_report", "to_markdown", "to_html", "to_brief", "diff_reports", "to_diff_markdown", "TOOL_VERSION"]
 
 TOOL_VERSION = "0.1.0"
 
@@ -162,4 +162,44 @@ def to_diff_markdown(diff: dict[str, Any]) -> str:
     if not diff["resolved"] and not diff["introduced"]:
         lines.append("两份报告的规则命中完全一致。")
         lines.append("")
+    return "\n".join(lines)
+
+def to_brief(report: dict[str, Any]) -> str:
+    """给 AI / 人快速阅读的"审查简报"：结论、优先级、建议动作。
+
+    比完整报告短，适合直接塞进模型上下文或回复给用户。
+    """
+    p = report["project"]
+    findings = report.get("findings", [])
+    score = report.get("score")
+
+    if not findings:
+        return (
+            f"工程 {p['name']} 审查通过（{score}/100）：未发现规则级问题，"
+            f"可以进入 DRC、Gerber 与人工复核。"
+        )
+
+    rank = {"error": 0, "warn": 1, "info": 2}
+    ordered = sorted(findings, key=lambda f: (rank[f["severity"]], f["rule"]))
+    errors = [f for f in ordered if f["severity"] == "error"]
+    warns = [f for f in ordered if f["severity"] == "warn"]
+
+    lines = [f"工程 {p['name']}：{score}/100，{len(findings)} 条问题（error {len(errors)} / warn {len(warns)}）。", ""]
+
+    if errors:
+        lines.append("必须先改（error）：")
+        for f in errors[:5]:
+            lines.append(f"- {f['title']} @ {f['location']}：{f['message']}")
+        lines.append("")
+
+    if warns:
+        lines.append("建议改（warn）：")
+        for f in warns[:5]:
+            lines.append(f"- {f['title']} @ {f['location']}：{f['message']}")
+        lines.append("")
+
+    lines.append("下一步建议：")
+    lines.append("1. 先处理 error 级问题（会直接导致无法制造或贴装）。")
+    lines.append("2. 再按维度处理 warn：电源 → 可制造 → 文档/采购。")
+    lines.append("3. 机械性问题可直接 `boardcheck fix --apply`，改完重跑本简报确认分数回升。")
     return "\n".join(lines)

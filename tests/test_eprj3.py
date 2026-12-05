@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from boardcheck.eprj3 import Record, load_project, parse_source_file
-from boardcheck.report import build_report, to_html, to_markdown
+from boardcheck.report import build_report, to_brief, to_html, to_markdown
 from boardcheck.rules import RULES, run_rules, score_findings
 
 FIXTURE_ROOT = Path(__file__).parent / "fixtures"
@@ -318,6 +318,18 @@ class TestReport(unittest.TestCase):
         md = to_markdown(report)
         self.assertIn("BoardCheck 审查报告", md)
         self.assertIn("总分", md)
+
+    def test_brief(self) -> None:
+        project = load_project(TRACEBOARD)
+        brief = to_brief(build_report(project, run_rules(project)))
+        self.assertIn("86/100", brief)
+        self.assertIn("必须先改", brief)
+        self.assertIn("器件占位重叠", brief)
+
+    def test_brief_clean(self) -> None:
+        project = load_project(GOODBOARD)
+        brief = to_brief(build_report(project, run_rules(project)))
+        self.assertIn("审查通过", brief)
 
     def test_html(self) -> None:
         project = load_project(BADBOARD)

@@ -44,6 +44,7 @@ python -m boardcheck inspect <工程>.eprj3 --json report.json --md report.md --
 | `inspect_project` | `path`（必填）、`severity`、`rules` | 完整报告 JSON |
 | `project_stats` | `path` | 工程结构统计 |
 | `list_rules` | — | 规则清单 |
+| `review_brief` | `path` | 一段可直接转述给用户的审查简报 |
 
 ### 3) Python
 
